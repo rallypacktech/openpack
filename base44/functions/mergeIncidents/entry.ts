@@ -2,8 +2,6 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import {
   normalizeName,
   acresMatch,
-  datesWithinDays,
-  IDENTICAL_NAME_WINDOW_DAYS,
 } from '../../shared/wildfireDedup.ts';
 
 function daysBetween(d1, d2) {
@@ -77,17 +75,10 @@ export default async function (req) {
 
     // Safety guards: refuse to merge fires that are likely separate, not duplicates.
     for (const rec of deleteRecords) {
-      // Same window the duplicate detector uses: within 7 days, or the same
-      // name after normalization within the wider 30-day agency window.
-      const sameWindow =
-        datesWithinDays(keepRecord.start_date, rec.start_date) ||
-        (normalizeName(keepRecord.incident_name) === normalizeName(rec.incident_name) &&
-          datesWithinDays(keepRecord.start_date, rec.start_date, IDENTICAL_NAME_WINDOW_DAYS));
-      if (!sameWindow) {
-        return Response.json({
-          error: `Refused to merge: "${rec.incident_name}" (start ${rec.start_date}) and "${keepRecord.incident_name}" (start ${keepRecord.start_date}) are too far apart in time — these are likely separate fires, not duplicates.`,
-        }, { status: 400 });
-      }
+      // Records listed together by the duplicate tool can sit more than 7 days
+      // apart (agencies publish start dates at different times, and clusters
+      // chain). Dates don't block the merge: the earliest start and the latest
+      // containment/end date are reconciled below.
       const namesSame = normalizeName(keepRecord.incident_name) === normalizeName(rec.incident_name);
       const acresSame = acresMatch(keepRecord.acres_burned, rec.acres_burned);
       if (!namesSame && !acresSame) {

@@ -201,6 +201,9 @@ export default function IncidentDiscrepancies() {
             <p className="text-sm text-gray-500 mt-1">
               Scans all WildfireIncident records for duplicates by normalized name + state, or geographic proximity (within 10 km). Merge duplicates into one record or delete individual entries.
             </p>
+            <p className="text-xs text-gray-400 mt-1">
+              Merging keeps the earliest start date, the latest containment and end dates, the highest burned area and the combined organization list — even when the reports are more than 7 days apart.
+            </p>
           </div>
           <Button variant="outline" onClick={findDuplicates} disabled={dupLoading}>
             {dupLoading ? <><Loader2 className="w-4 h-4 mr-1 animate-spin" /> Scanning...</> : <><Copy className="w-4 h-4 mr-1" /> Find Duplicates</>}
