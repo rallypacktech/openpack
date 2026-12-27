@@ -30,6 +30,35 @@ export function stripDirections(name) {
   return normalizeName(name).split(' ').filter((w) => !DIRECTIONS.has(w)).join(' ').trim();
 }
 
+// Words that describe the kind of event rather than identify which one it is.
+// Dropping them lets "Pantanal Complex" and "Pantanal Wildfire Complex" be
+// recognised as the same event.
+export const GENERIC_TOKENS = new Set([
+  'wildfire', 'wildfires', 'fire', 'fires', 'bushfire', 'bushfires',
+  'forest', 'forests', 'brush', 'grass', 'wildland', 'blaze', 'blazes',
+  'complex', 'complexes', 'incident', 'incidents', 'season', 'seasonal',
+  'megafire', 'megafires', 'outbreak', 'outbreaks', 'event', 'events',
+]);
+
+// The identifying part of a name: generic words and directions removed, tokens
+// sorted so word order never matters. Empty for names made only of those words.
+export function significantName(name) {
+  return normalizeName(name)
+    .split(' ')
+    .filter((w) => w && !GENERIC_TOKENS.has(w) && !DIRECTIONS.has(w))
+    .sort()
+    .join(' ');
+}
+
+// Regions are compatible when they name the same place or one contains the
+// other, e.g. "Mato Grosso" and "Mato Grosso and Mato Grosso do Sul".
+export function regionsCompatible(r1, r2) {
+  const a = (r1 || '').toLowerCase().trim();
+  const b = (r2 || '').toLowerCase().trim();
+  if (!a || !b) return true;
+  return a === b || a.includes(b) || b.includes(a);
+}
+
 export function haversine(lat1, lon1, lat2, lon2) {
   const R = 6371;
   const dLat = (lat2 - lat1) * Math.PI / 180;

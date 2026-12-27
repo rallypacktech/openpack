@@ -1,6 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import {
   normalizeName,
+  significantName,
+  regionsCompatible,
   haversine,
   datesWithinDays,
   isDuplicateCandidate,
@@ -17,13 +19,17 @@ export default async function (req) {
     // Exclude already-soft-deleted records from duplicate scanning
     const active = all.filter((inc) => !inc.is_merged_away);
 
-    // Group by normalized name + state, then cluster by date proximity
+    // Group by the identifying part of the name (generic words like "Wildfire"
+    // and "Complex" ignored) within the same country, then cluster by date and
+    // region compatibility — so "Pantanal Complex" and "Pantanal Wildfire
+    // Complex" meet, while same-named fires in different regions stay apart.
     const nameGroups = {};
     active.forEach((inc) => {
       const normName = normalizeName(inc.incident_name);
-      const state = (inc.admin1_name || '').toLowerCase().trim();
-      const key = `${normName}_${state}`;
       if (!normName) return;
+      const sig = significantName(inc.incident_name) || normName;
+      const region = (inc.country_code || '').toUpperCase() || (inc.admin1_name || '').toLowerCase().trim();
+      const key = `${sig}_${region}`;
       if (!nameGroups[key]) nameGroups[key] = [];
       nameGroups[key].push(inc);
     });
@@ -35,7 +41,7 @@ export default async function (req) {
       for (const inc of group) {
         let placed = false;
         for (const cluster of clusters) {
-          if (cluster.some((c) => datesWithinDays(c.start_date, inc.start_date))) {
+          if (cluster.some((c) => datesWithinDays(c.start_date, inc.start_date) && regionsCompatible(c.admin1_name, inc.admin1_name))) {
             cluster.push(inc);
             placed = true;
             break;
