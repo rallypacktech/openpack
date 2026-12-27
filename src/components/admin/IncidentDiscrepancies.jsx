@@ -277,10 +277,11 @@ export default function IncidentDiscrepancies() {
                                       {inc.admin2_name ? `${inc.admin2_name}, ` : ""}{inc.admin1_name}
                                       {inc.latitude && ` · ${inc.latitude.toFixed(2)}, ${inc.longitude.toFixed(2)}`}
                                     </p>
-                                    <div className="flex items-center gap-3 mt-1 text-xs text-gray-400">
+                                    <div className="flex items-center gap-3 mt-1 text-xs text-gray-400 flex-wrap">
                                       <span>Started: {inc.start_date}</span>
                                       {inc.acres_burned > 0 && <span>{Math.round(inc.acres_burned).toLocaleString()} acres</span>}
                                       {inc.containment_date && <span>Contained: {inc.containment_date}</span>}
+                                      <span>Cause: {inc.cause || "not reported"}</span>
                                       {inc.responding_organizations?.length > 0 && <span>Orgs: {inc.responding_organizations.join(", ")}</span>}
                                     </div>
                                   </div>

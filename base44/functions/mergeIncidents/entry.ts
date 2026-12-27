@@ -1,21 +1,10 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
-
-const DATE_PROXIMITY_DAYS = 7;
-
-function normalizeName(name) {
-  return (name || '').toLowerCase()
-    .replace(/\s*fire\s*$/i, '')
-    .replace(/[^a-z0-9\s]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function acresMatch(a1, a2) {
-  if (!a1 && !a2) return true;
-  if (!a1 || !a2) return false;
-  const tolerance = Math.max(a1, a2) * 0.10;
-  return Math.abs(a1 - a2) <= tolerance;
-}
+import {
+  normalizeName,
+  acresMatch,
+  datesWithinDays,
+  IDENTICAL_NAME_WINDOW_DAYS,
+} from '../../shared/wildfireDedup.ts';
 
 function daysBetween(d1, d2) {
   if (!d1 || !d2) return null;
@@ -88,13 +77,16 @@ export default async function (req) {
 
     // Safety guards: refuse to merge fires that are likely separate, not duplicates.
     for (const rec of deleteRecords) {
-      if (keepRecord.start_date && rec.start_date) {
-        const diff = Math.abs(new Date(keepRecord.start_date).getTime() - new Date(rec.start_date).getTime());
-        if (diff > DATE_PROXIMITY_DAYS * 24 * 60 * 60 * 1000) {
-          return Response.json({
-            error: `Refused to merge: "${rec.incident_name}" (start ${rec.start_date}) and "${keepRecord.incident_name}" (start ${keepRecord.start_date}) are more than ${DATE_PROXIMITY_DAYS} days apart — these are likely separate fires, not duplicates.`,
-          }, { status: 400 });
-        }
+      // Same window the duplicate detector uses: within 7 days, or the same
+      // name after normalization within the wider 30-day agency window.
+      const sameWindow =
+        datesWithinDays(keepRecord.start_date, rec.start_date) ||
+        (normalizeName(keepRecord.incident_name) === normalizeName(rec.incident_name) &&
+          datesWithinDays(keepRecord.start_date, rec.start_date, IDENTICAL_NAME_WINDOW_DAYS));
+      if (!sameWindow) {
+        return Response.json({
+          error: `Refused to merge: "${rec.incident_name}" (start ${rec.start_date}) and "${keepRecord.incident_name}" (start ${keepRecord.start_date}) are too far apart in time — these are likely separate fires, not duplicates.`,
+        }, { status: 400 });
       }
       const namesSame = normalizeName(keepRecord.incident_name) === normalizeName(rec.incident_name);
       const acresSame = acresMatch(keepRecord.acres_burned, rec.acres_burned);
@@ -110,17 +102,19 @@ export default async function (req) {
 
     // Smart precedence: largest hectares, latest containment/end, earliest start, union of orgs.
     const allRecords = [keepRecord, ...deleteRecords];
-    const maxHaRecord = pickMaxHectares(allRecords);
     const updateData = {};
     const mergedFields = [];
 
+    // Highest burned-area figure wins, in both units, so the kept row never
+    // carries a smaller total than a report it absorbed.
     const maxHa = Math.max(...allRecords.map((r) => r.hectares_burned || 0));
+    const maxAcres = Math.max(...allRecords.map((r) => r.acres_burned || 0));
     if (maxHa > (keepRecord.hectares_burned || 0)) {
       updateData.hectares_burned = maxHa;
       mergedFields.push('hectares_burned');
     }
-    if (maxHaRecord && (maxHaRecord.acres_burned || 0) > (keepRecord.acres_burned || 0)) {
-      updateData.acres_burned = maxHaRecord.acres_burned;
+    if (maxAcres > (keepRecord.acres_burned || 0)) {
+      updateData.acres_burned = maxAcres;
       mergedFields.push('acres_burned');
     }
 
