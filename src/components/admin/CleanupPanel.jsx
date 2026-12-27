@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Sparkles, GitCompare, Unlink, Database, MailX, History, Flame } from "lucide-react";
+import { Sparkles, GitCompare, Unlink, Database, MailX, History, Flame, CalendarClock, Search } from "lucide-react";
 import CauseCleanupPanel from "./CauseCleanupPanel";
 import IncidentDiscrepancies from "./IncidentDiscrepancies";
 import OrphanedDataPanel from "./OrphanedDataPanel";
@@ -8,6 +8,8 @@ import DeletionQueuePanel from "./DeletionQueuePanel";
 import BouncedReferralsPanel from "./BouncedReferralsPanel";
 import MergeAuditPanel from "./MergeAuditPanel";
 import MissingHectaresPanel from "./MissingHectaresPanel";
+import MissingEndDatesPanel from "./MissingEndDatesPanel";
+import MissingCausesPanel from "./MissingCausesPanel";
 
 export default function CleanupPanel() {
   const [subTab, setSubTab] = useState("causes");
@@ -35,6 +37,12 @@ export default function CleanupPanel() {
         </TabsTrigger>
         <TabsTrigger value="missing-hectares" className="flex items-center gap-2">
           <Flame className="w-4 h-4" /> Missing Hectares
+        </TabsTrigger>
+        <TabsTrigger value="missing-end-dates" className="flex items-center gap-2">
+          <CalendarClock className="w-4 h-4" /> Missing End Dates
+        </TabsTrigger>
+        <TabsTrigger value="missing-causes" className="flex items-center gap-2">
+          <Search className="w-4 h-4" /> Missing Causes
         </TabsTrigger>
       </TabsList>
 
@@ -64,6 +72,14 @@ export default function CleanupPanel() {
 
       <TabsContent value="missing-hectares" className="mt-4">
         <MissingHectaresPanel />
+      </TabsContent>
+
+      <TabsContent value="missing-end-dates" className="mt-4">
+        <MissingEndDatesPanel />
+      </TabsContent>
+
+      <TabsContent value="missing-causes" className="mt-4">
+        <MissingCausesPanel />
       </TabsContent>
     </Tabs>
   );

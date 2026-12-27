@@ -147,13 +147,15 @@ Return ONLY a JSON object: { "results": [ { lookup_id, found, hectares, acres, s
       found: foundResults.length,
       updated: updatedCount,
       found_details: foundResults.map(r => ({
+        id: r.id,
         incident_name: r.incident_name,
         country: r.country_code,
         start_date: r.start_date,
         hectares: r.hectares,
         acres: r.acres,
         source: r.source_name,
-        source_url: r.source_url
+        source_url: r.source_url,
+        source_note: r.source_note || ''
       })),
       not_found_count: notFound.length,
       not_found_sample: notFound.slice(0, 20)

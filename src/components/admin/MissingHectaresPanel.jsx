@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import CommitButton from "./CommitButton";
 import { Flame, Search, CheckCircle2, XCircle, Loader2, ExternalLink } from "lucide-react";
 
 export default function MissingHectaresPanel() {
@@ -27,6 +28,14 @@ export default function MissingHectaresPanel() {
     }
   };
 
+  // Commit a single researched row — the source stays credited on the record.
+  const commitRow = (row) =>
+    base44.entities.WildfireIncident.update(row.id, {
+      hectares_burned: row.hectares,
+      acres_burned: row.acres,
+      hectares_source: `${row.source} — ${row.source_url}${row.source_note ? " (" + row.source_note + ")" : ""}`,
+    });
+
   return (
     <Card>
       <CardHeader className="pb-4">
@@ -37,7 +46,8 @@ export default function MissingHectaresPanel() {
         <p className="text-sm text-muted-foreground mt-1">
           Searches AP News, Reuters, and official fire agencies (CAL FIRE, NIFC, EFFIS) for
           burned-area figures on incidents with zero hectares. Each found figure is credited
-          to its source in the <code>hectares_source</code> field.
+          to its source in the <code>hectares_source</code> field — commit a single row below,
+          or run the whole backfill at once.
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -105,6 +115,7 @@ export default function MissingHectaresPanel() {
                       <th className="text-right px-3 py-2 font-semibold">Hectares</th>
                       <th className="text-right px-3 py-2 font-semibold">Acres</th>
                       <th className="text-left px-3 py-2 font-semibold">Source</th>
+                      <th className="text-right px-3 py-2 font-semibold">Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -128,6 +139,13 @@ export default function MissingHectaresPanel() {
                             {r.source}
                             <ExternalLink className="w-3 h-3" aria-hidden="true" />
                           </a>
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          {r.id ? (
+                            <CommitButton onCommit={() => commitRow(r)} />
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
                         </td>
                       </tr>
                     ))}
