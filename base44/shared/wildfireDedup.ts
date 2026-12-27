@@ -3,6 +3,12 @@
 
 export const DATE_PROXIMITY_DAYS = 7;
 
+// Agencies often date the same fire's start days apart — one reports the
+// ignition, the other its first report. When the names are identical after
+// normalization a wider window still catches the pair: "Cooley" (Oct 25, NIFC)
+// and "Cooley Fire" (Oct 16, CAL FIRE) are one blaze.
+export const IDENTICAL_NAME_WINDOW_DAYS = 30;
+
 // Cardinal / intercardinal direction tokens. Records whose names differ only by
 // one of these (e.g. "North Complex" vs "South Complex") are treated as distinct
 // fires and only grouped as duplicates if their acreage genuinely matches.
@@ -67,10 +73,10 @@ export function haversine(lat1, lon1, lat2, lon2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-export function datesWithinDays(d1, d2) {
+export function datesWithinDays(d1, d2, days = DATE_PROXIMITY_DAYS) {
   if (!d1 || !d2) return true;
   const diff = Math.abs(new Date(d1).getTime() - new Date(d2).getTime());
-  return diff <= DATE_PROXIMITY_DAYS * 24 * 60 * 60 * 1000;
+  return diff <= days * 24 * 60 * 60 * 1000;
 }
 
 export function acresMatch(a1, a2) {

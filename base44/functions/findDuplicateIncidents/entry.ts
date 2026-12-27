@@ -5,6 +5,7 @@ import {
   regionsCompatible,
   haversine,
   datesWithinDays,
+  IDENTICAL_NAME_WINDOW_DAYS,
   isDuplicateCandidate,
 } from '../../shared/wildfireDedup.ts';
 
@@ -34,6 +35,14 @@ export default async function (req) {
       nameGroups[key].push(inc);
     });
 
+    // Same region, and either close in date, or the same name after
+    // normalization with the wider window agencies' differing start dates need.
+    const sameIncidentWindow = (a, b) =>
+      regionsCompatible(a.admin1_name, b.admin1_name) &&
+      (datesWithinDays(a.start_date, b.start_date) ||
+        (normalizeName(a.incident_name) === normalizeName(b.incident_name) &&
+          datesWithinDays(a.start_date, b.start_date, IDENTICAL_NAME_WINDOW_DAYS)));
+
     const nameDups = [];
     Object.values(nameGroups).forEach((group) => {
       if (group.length <= 1) return;
@@ -41,7 +50,7 @@ export default async function (req) {
       for (const inc of group) {
         let placed = false;
         for (const cluster of clusters) {
-          if (cluster.some((c) => datesWithinDays(c.start_date, inc.start_date) && regionsCompatible(c.admin1_name, inc.admin1_name))) {
+          if (cluster.some((c) => sameIncidentWindow(c, inc))) {
             cluster.push(inc);
             placed = true;
             break;
