@@ -134,6 +134,9 @@ const AuthenticatedApp = () => {
           <Route path="/BusinessDashboard" element={<LayoutWrapper currentPageName="BusinessDashboard"><BusinessDashboard /></LayoutWrapper>} />
           <Route path="/AgentAssistant" element={<LayoutWrapper currentPageName="AgentAssistant"><AgentAssistant /></LayoutWrapper>} />
         <Route path="/AdminTranslations" element={<LayoutWrapper currentPageName="AdminTranslations"><AdminTranslations /></LayoutWrapper>} />
+        {/* Short URL for the Translation Studio — /translations previously fell
+            through to the 404 page, which read as a blank screen. */}
+        <Route path="/translations" element={<LayoutWrapper currentPageName="AdminTranslations"><AdminTranslations /></LayoutWrapper>} />
         <Route path="/AdminSearchPerformance" element={<LayoutWrapper currentPageName="AdminSearchPerformance"><AdminSearchPerformance /></LayoutWrapper>} />
       </Route>
 
