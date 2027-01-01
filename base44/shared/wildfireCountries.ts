@@ -6,7 +6,7 @@
 // keep the two in sync when adding countries or sources.
 // =============================================================================
 
-export const COVERAGE_YEARS = [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025];
+export const COVERAGE_YEARS = [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
 
 // Full display name for every country the platform can import wildfire history for.
 // This is the master "all countries" list used to build the data-coverage table.

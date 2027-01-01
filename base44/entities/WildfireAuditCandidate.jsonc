@@ -1,0 +1,128 @@
+{
+  "name": "WildfireAuditCandidate",
+  "type": "object",
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "description": "Reference to the WildfireAuditRun that produced this candidate"
+    },
+    "country_code": {
+      "type": "string"
+    },
+    "country_name": {
+      "type": "string"
+    },
+    "year": {
+      "type": "number",
+      "description": "Year the audit was searching when this fire surfaced"
+    },
+    "incident_name": {
+      "type": "string"
+    },
+    "admin1_name": {
+      "type": "string"
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "end_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "hectares_burned": {
+      "type": "number"
+    },
+    "cause": {
+      "type": "string",
+      "description": "Cause exactly as the source reported it"
+    },
+    "source": {
+      "type": "string",
+      "description": "Agency or publication the candidate came from"
+    },
+    "source_url": {
+      "type": "string",
+      "description": "Direct link used to verify the candidate before import"
+    },
+    "source_record_id": {
+      "type": "string",
+      "description": "Identifier inside the source dataset, when one exists"
+    },
+    "dedup_key": {
+      "type": "string",
+      "description": "Normalized country + name + year key used to spot an existing incident"
+    },
+    "match_incident_id": {
+      "type": "string",
+      "description": "Existing WildfireIncident this candidate appears to duplicate, if any"
+    },
+    "match_reason": {
+      "type": "string",
+      "description": "Why it was flagged as a possible duplicate (name/year, source id, proximity)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "imported"
+      ],
+      "enumColors": [
+        "yellow",
+        "blue",
+        "gray",
+        "green"
+      ],
+      "default": "pending",
+      "description": "Only an approved candidate becomes an incident \u2014 nothing is imported before a human decides"
+    },
+    "reviewer_email": {
+      "type": "string"
+    },
+    "reviewed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "review_note": {
+      "type": "string"
+    },
+    "imported_incident_id": {
+      "type": "string",
+      "description": "WildfireIncident created from this candidate, once imported"
+    },
+    "research_notes": {
+      "type": "string",
+      "description": "What the research found, including caveats about the figure or date"
+    }
+  },
+  "required": [
+    "run_id",
+    "country_code",
+    "year",
+    "incident_name"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

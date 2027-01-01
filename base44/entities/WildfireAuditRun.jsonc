@@ -1,0 +1,132 @@
+{
+  "name": "WildfireAuditRun",
+  "type": "object",
+  "properties": {
+    "label": {
+      "type": "string",
+      "description": "Human-readable name for this audit, e.g. '2026 global missing-fire audit' or '2016\u20132026 pilot'"
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "single_year",
+        "multi_year"
+      ],
+      "enumColors": [
+        "blue",
+        "purple"
+      ],
+      "description": "single_year = the one-time 2026 sweep; multi_year = the 2016\u20132026 sweep (pilot first, then expand)"
+    },
+    "years": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "Calendar years this run searches"
+    },
+    "country_codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "ISO country codes in scope. A pilot run covers a subset; expanding means starting a new run with the remaining countries."
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "pilot",
+        "expand"
+      ],
+      "enumColors": [
+        "yellow",
+        "green"
+      ],
+      "default": "pilot",
+      "description": "pilot = limited country subset used to judge coverage and quality before committing; expand = full 192-country sweep"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "running",
+        "paused",
+        "completed",
+        "failed"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "yellow",
+        "green",
+        "red"
+      ],
+      "default": "pending",
+      "description": "Lifecycle of the run. Resuming a paused run continues from the next unfinished country-year task."
+    },
+    "total_tasks": {
+      "type": "number",
+      "default": 0,
+      "description": "Country-year combinations to research"
+    },
+    "completed_tasks": {
+      "type": "number",
+      "default": 0
+    },
+    "failed_tasks": {
+      "type": "number",
+      "default": 0
+    },
+    "candidates_found": {
+      "type": "number",
+      "default": 0,
+      "description": "Candidate records produced for human review (not yet imported)"
+    },
+    "cursor": {
+      "type": "number",
+      "default": 0,
+      "description": "How far through the queue the run has worked. Makes resuming exact instead of re-scanning every task."
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "last_activity_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "started_by_email": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "label",
+    "scope",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

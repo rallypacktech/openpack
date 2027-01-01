@@ -7,6 +7,18 @@ import { COUNTRY_NAMES } from './wildfireCountries.ts';
 import { normalizeName, haversine } from './wildfireDedup.ts';
 
 export const SMOULDER_WINDOW_DAYS = 30;
+
+// The fixed cause buckets every cause chart is built from. Keeping the list
+// explicit (rather than deriving it from the data) means a bucket that drops to
+// zero in one year still renders as zero instead of vanishing from the chart.
+export const CAUSE_BUCKETS = [
+  'Human Activity',
+  'Lightning',
+  'Agricultural',
+  'Power/Infrastructure',
+  'Under Investigation',
+  'Other',
+];
 const MS_24H = 24 * 60 * 60 * 1000;
 const MS_7D = 7 * 24 * 60 * 60 * 1000;
 const MS_30D = 30 * 24 * 60 * 60 * 1000;
@@ -162,6 +174,10 @@ export function buildReport(incidents, holidays) {
   const byYear = {};
   const byCountry = {};
   const causeCounts = {};
+  const causeHectares = {};
+  const causeByYear = {};
+  let knownCause = 0;
+  let unknownCause = 0;
   let totalIncidents = 0;
   let totalHectares = 0;
   let totalStructures = 0;
@@ -195,6 +211,13 @@ export function buildReport(incidents, holidays) {
     }
     const bucket = canonicalCause(inc.cause_cleaned || inc.cause);
     causeCounts[bucket] = (causeCounts[bucket] || 0) + 1;
+    causeHectares[bucket] = (causeHectares[bucket] || 0) + ha;
+    const cy = causeByYear[year] || (causeByYear[year] = { year });
+    cy[bucket] = (cy[bucket] || 0) + 1;
+    // "Under Investigation" means no cause was ever established. It is counted
+    // separately so the report never implies a cause the data does not have.
+    if (bucket === 'Under Investigation') unknownCause++;
+    else knownCause++;
   }
 
   const yearList = Object.values(byYear).sort((a, b) => a.year - b.year);
@@ -204,6 +227,74 @@ export function buildReport(incidents, holidays) {
   const causeDistribution = Object.entries(causeCounts)
     .map(([name, value]) => ({ name, value }))
     .sort((a, b) => b.value - a.value);
+
+  // Cause detail keeps the burned area next to each bucket: a cause that is
+  // rare by count can still dominate the area burned.
+  const causeDetail = CAUSE_BUCKETS
+    .filter((b) => causeCounts[b])
+    .map((b) => ({
+      name: b,
+      count: causeCounts[b],
+      hectares: Math.round(causeHectares[b] || 0),
+      pct: totalIncidents > 0 ? Math.round((causeCounts[b] / totalIncidents) * 100) : 0,
+    }));
+
+  // The ten-year comparisons cover the reporting window only (2016 onward).
+  // Anything before it — the 1971 gas-crater fire — is reported separately, so
+  // one long-burning industrial fire cannot skew an annual average.
+  const comparisonYears = yearList.filter((y) => y.year >= 2016);
+  const windowIncidents = comparisonYears.reduce((s, y) => s + y.count, 0);
+  const windowHectares = comparisonYears.reduce((s, y) => s + y.hectares, 0);
+
+  // Causes per year — the ten-year view of how the cause mix actually moves.
+  const causeByYearList = comparisonYears.map((y) => {
+    const row = causeByYear[y.year] || { year: y.year };
+    const out = { year: y.year, total: 0 };
+    for (const b of CAUSE_BUCKETS) {
+      out[b] = row[b] || 0;
+      out.total += row[b] || 0;
+    }
+    return out;
+  });
+
+  const avgCount = comparisonYears.length ? windowIncidents / comparisonYears.length : 0;
+  const avgHectares = comparisonYears.length ? windowHectares / comparisonYears.length : 0;
+
+  // Year-over-year comparison, including how each year sits against the window
+  // average — the honest way to say "was this year unusual".
+  const yearComparison = comparisonYears.map((y, i) => {
+    const prev = i > 0 ? comparisonYears[i - 1] : null;
+    return {
+      year: y.year,
+      count: y.count,
+      hectares: Math.round(y.hectares),
+      hectares_per_fire: y.count ? Math.round(y.hectares / y.count) : 0,
+      count_change_pct: prev && prev.count ? Math.round(((y.count - prev.count) / prev.count) * 100) : null,
+      hectares_change_pct: prev && prev.hectares ? Math.round(((y.hectares - prev.hectares) / prev.hectares) * 100) : null,
+      count_vs_avg_pct: avgCount ? Math.round(((y.count - avgCount) / avgCount) * 100) : null,
+      hectares_vs_avg_pct: avgHectares ? Math.round(((y.hectares - avgHectares) / avgHectares) * 100) : null,
+    };
+  });
+
+  const peakCountYear = comparisonYears.reduce((best, y) => (!best || y.count > best.count ? y : best), null);
+  const peakHectareYear = comparisonYears.reduce((best, y) => (!best || y.hectares > best.hectares ? y : best), null);
+
+  // What the dataset actually covers — stated on the page so a reader never
+  // mistakes a short window for a global total.
+  const coverage = {
+    first_year: yearList.length ? yearList[0].year : null,
+    last_year: yearList.length ? yearList[yearList.length - 1].year : null,
+    years_with_data: yearList.map((y) => y.year),
+    window_years: comparisonYears.map((y) => y.year),
+    window_incidents: windowIncidents,
+    average_fires_per_year: Math.round(avgCount),
+    known_cause: knownCause,
+    unknown_cause: unknownCause,
+    pct_known_cause: totalIncidents > 0 ? Math.round((knownCause / totalIncidents) * 100) : 0,
+    // Records that predate the reporting window (the 1971 gas-crater fire) are
+    // listed separately so they never distort the ten-year averages above.
+    pre_window: yearList.filter((y) => y.year < 2016).map((y) => ({ year: y.year, count: y.count })),
+  };
 
   // Countries whose first recorded activity falls in 2024 or 2025 only.
   const newlyActive = Object.entries(firstActivityByCountry)
@@ -236,13 +327,23 @@ export function buildReport(incidents, holidays) {
     top_countries_by_count: topByCount,
     top_countries_by_hectares: topByHectares,
     cause_distribution: causeDistribution,
+    cause_detail: causeDetail,
+    cause_by_year: causeByYearList,
+    year_comparison: yearComparison,
+    coverage,
     newly_active_countries: newlyActive,
     zero_activity_countries: zeroActivity,
     holiday_proximity: computeHolidayProximity(incidents, holidays),
+    // Computed, not hardcoded: the peak years move as records are added, and a
+    // stale "record year" claim on a public report is worse than none.
     spikes: [
-      { years: '2017–2018', note: 'Major fire seasons across the western US, southern Europe (Portugal, Greece), and Australia.' },
-      { years: '2024–2025', note: 'Record year (2024) coinciding with the 2023–2024 El Niño; elevated activity continued into 2025.' },
-    ],
+      peakCountYear
+        ? { years: String(peakCountYear.year), note: `Most recorded fires in the window — ${peakCountYear.count.toLocaleString()} incidents.` }
+        : null,
+      peakHectareYear
+        ? { years: String(peakHectareYear.year), note: `Largest recorded burned area in the window — ${Math.round(peakHectareYear.hectares).toLocaleString()} hectares.` }
+        : null,
+    ].filter(Boolean),
     data_as_of: new Date().toISOString(),
   };
 }

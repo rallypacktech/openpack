@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AlertTriangle, Flame, Waves } from "lucide-react";
+import { AlertTriangle, Flame, Waves, Search } from "lucide-react";
 import IncidentMap from "./IncidentMap";
 import IncidentDataDashboard from "./IncidentDataDashboard";
 import FloodIncidentsPanel from "./FloodIncidentsPanel";
+import WildfireAuditPanel from "./wildfire/WildfireAuditPanel";
 
 export default function IncidentsPanel() {
   const [subTab, setSubTab] = useState("live");
@@ -14,7 +15,7 @@ export default function IncidentsPanel() {
         <h2 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
           <AlertTriangle className="w-5 h-5 text-orange-600" /> Incidents
         </h2>
-        <p className="text-sm text-gray-500">Live active alerts, historical wildfire and flood data, and cross-source discrepancy checks.</p>
+        <p className="text-sm text-gray-500">Live active alerts, historical wildfire and flood data, global missing-fire audits, and cross-source discrepancy checks.</p>
       </div>
 
       <Tabs value={subTab} onValueChange={setSubTab}>
@@ -28,6 +29,9 @@ export default function IncidentsPanel() {
           <TabsTrigger value="floods" className="flex items-center gap-2">
             <Waves className="w-4 h-4" /> Floods
           </TabsTrigger>
+          <TabsTrigger value="audits" className="flex items-center gap-2">
+            <Search className="w-4 h-4" /> Audits
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="live" className="mt-4">
@@ -40,6 +44,10 @@ export default function IncidentsPanel() {
 
         <TabsContent value="floods" className="mt-4">
           <FloodIncidentsPanel />
+        </TabsContent>
+
+        <TabsContent value="audits" className="mt-4">
+          <WildfireAuditPanel />
         </TabsContent>
       </Tabs>
     </div>

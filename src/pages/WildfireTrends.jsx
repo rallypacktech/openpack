@@ -7,6 +7,8 @@ import KeyNumbersBand from "@/components/wildfire/KeyNumbersBand";
 import YearTrendChart from "@/components/wildfire/YearTrendChart";
 import CountryLeaders from "@/components/wildfire/CountryLeaders";
 import CauseDistribution from "@/components/wildfire/CauseDistribution";
+import CauseByYearChart from "@/components/wildfire/CauseByYearChart";
+import YearComparisonTable from "@/components/wildfire/YearComparisonTable";
 import HolidayProximity from "@/components/wildfire/HolidayProximity";
 import CountryActivityLists from "@/components/wildfire/CountryActivityLists";
 import SourceNote from "@/components/public/SourceNote";
@@ -105,6 +107,9 @@ export default function WildfireTrends() {
 
   const humanPct = report ? pctBuckets(report, ["Human Activity", "Agricultural", "Power/Infrastructure"]) : null;
   const invPct = report ? pctOf(report, "Under Investigation") : null;
+  const latest = report?.year_comparison?.length
+    ? report.year_comparison[report.year_comparison.length - 1]
+    : null;
 
   return (
     <div className="bg-cream">
@@ -175,7 +180,10 @@ export default function WildfireTrends() {
           <KeyNumbersBand totals={report.totals} causeDistribution={report.cause_distribution} />
 
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-12">
-            <Section title="Fires per year" takeaway={`${report.totals.total_incidents.toLocaleString()} recorded wildfires across ${report.totals.countries_affected} countries. Spikes in 2017–2018 and 2024–2025 align with major fire seasons and the 2023–2024 El Niño.`}>
+            <Section
+              title="Fires per year"
+              takeaway={`${report.totals.total_incidents.toLocaleString()} recorded wildfires across ${report.totals.countries_affected} countries between ${report.coverage?.window_years?.[0]} and ${report.coverage?.window_years?.[report.coverage.window_years.length - 1]}.${latest ? ` ${latest.count.toLocaleString()} were recorded in ${latest.year} — ${Math.abs(latest.count_vs_avg_pct ?? 0)}% ${(latest.count_vs_avg_pct ?? 0) >= 0 ? "above" : "below"} the ${report.coverage.average_fires_per_year}-fire annual average.` : ""}`}
+            >
               <YearTrendChart byYear={report.by_year} />
               {report.totals.fires_missing_hectares > 0 && (
                 <p className="text-xs text-muted-foreground mt-3">
@@ -185,8 +193,26 @@ export default function WildfireTrends() {
               {report.spikes?.map((s, i) => (
                 <p key={i} className="text-xs text-muted-foreground mt-3"><strong className="text-foreground">{s.years}:</strong> {s.note}</p>
               ))}
-              <p className="text-xs text-muted-foreground mt-3">
-                <strong className="text-foreground">Note:</strong> The earliest bar (1971) is a single long-burning industrial gas-field fire that has been active continuously since that year — it predates the 10-year window and is shown for completeness, not as a wildfire-season indicator.
+
+              {report.year_comparison?.length > 1 && (
+                <div className="mt-6">
+                  <h3 className="text-xs uppercase tracking-widest text-muted-foreground font-sans font-semibold mb-2">Year by year</h3>
+                  <YearComparisonTable yearComparison={report.year_comparison} />
+                  <p className="text-xs text-muted-foreground mt-2">
+                    “vs prior yr” compares with the year before. “vs avg” compares with the {report.coverage?.window_years?.length || 0}-year
+                    average of {new Intl.NumberFormat("en-US").format(report.coverage?.average_fires_per_year || 0)} fires per year —
+                    so +50% means half again the typical year, not half again the previous one.
+                  </p>
+                </div>
+              )}
+
+              <p className="text-xs text-muted-foreground mt-4">
+                <strong className="text-foreground">The 1971 outlier.</strong> The earliest bar is the Darvaza gas crater in
+                Turkmenistan — an industrial gas-field fire ignited in 1971 that has burned continuously since. It is shown
+                for completeness, not as a fire-season indicator, and is left out of the year-by-year comparisons so a single
+                industrial fire cannot skew an annual average. Status last checked 1 January 2027:{" "}
+                <strong className="text-foreground">still burning</strong>, though Turkmen authorities reported in 2025 that
+                drilling wells to divert the gas had reduced the flames roughly three-fold. It has not been extinguished.
               </p>
             </Section>
 
@@ -196,6 +222,32 @@ export default function WildfireTrends() {
 
             <Section title="Causes" takeaway={`${invPct}% of causes remain under investigation. Of those resolved, human activity — including arson, negligence, and agricultural burning — dominates over lightning.`}>
               <CauseDistribution causeDistribution={report.cause_distribution} />
+            </Section>
+
+            <Section
+              title="Causes over ten years"
+              takeaway={`A cause is established for ${report.coverage?.pct_known_cause ?? 0}% of recorded fires. The other ${new Intl.NumberFormat("en-US").format(report.coverage?.unknown_cause ?? 0)} are shown as their own bucket rather than quietly dropped.`}
+            >
+              <CauseByYearChart causeByYear={report.cause_by_year} />
+              {report.cause_detail?.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-px bg-border mt-5 max-w-3xl">
+                  {report.cause_detail.map((c) => (
+                    <div key={c.name} className="bg-card p-3">
+                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-sans">{c.name}</div>
+                      <div className="text-lg font-serif font-bold text-foreground leading-tight">{c.count.toLocaleString()}</div>
+                      <div className="text-[11px] text-muted-foreground font-sans">
+                        {c.pct}% of fires · {new Intl.NumberFormat("en-US").format(c.hectares)} ha
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground mt-3">
+                <strong className="text-foreground">How the buckets work.</strong> Each fire is placed using the standardized
+                “caused by” value recorded on the incident; the source agency's own wording is preserved untouched on the record,
+                along with where the standardized value came from. “Under Investigation” means no cause was ever established —
+                it is reported, not hidden, because a large unknown share is itself a finding about data quality.
+              </p>
             </Section>
 
             <Section title="Fireworks and holidays" takeaway={`${report.holiday_proximity?.pct_24h?.toFixed(1)}% of fires in firework-holiday countries started within 24 hours of a holiday with public fireworks.`}>
@@ -272,9 +324,9 @@ export default function WildfireTrends() {
               display; raw labels are preserved on each record. Fires that smoulder and re-ignite may be recorded as
               separate incidents, which can inflate counts — no records were modified to produce this report. Hectares
               represent burned area across recorded incidents, not a global total.{" "}
-              {report ? `Human-caused share is ${humanPct}%. Data as of ${fmtDate(report.data_as_of)}. ` : ""}
+              {report ? `Human-caused share is ${humanPct}%. A cause is known for ${report.coverage?.pct_known_cause ?? 0}% of records. Year-over-year comparisons cover ${report.coverage?.window_years?.[0]}–${report.coverage?.window_years?.[report.coverage.window_years.length - 1]}; earlier records are reported separately. Data as of ${fmtDate(report.data_as_of)}. ` : ""}
               The 1971 data point reflects a single continuously burning industrial gas-field fire, included for
-              completeness.
+              completeness and excluded from annual averages.
             </p>
           </div>
         </div>

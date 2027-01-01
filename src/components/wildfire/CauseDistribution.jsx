@@ -1,14 +1,6 @@
 import React from "react";
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
-
-const CAUSE_COLORS = {
-  "Human Activity": "hsl(var(--crimson))",
-  "Lightning": "hsl(var(--gold))",
-  "Agricultural": "hsl(var(--sage))",
-  "Power/Infrastructure": "#6366f1",
-  "Under Investigation": "hsl(var(--muted-foreground))",
-  "Other": "hsl(var(--border))",
-};
+import { CAUSE_COLORS } from "@/lib/causeColors";
 
 // Canonicalized cause distribution — the fix for the stale, fragmented pie.
 export default function CauseDistribution({ causeDistribution }) {

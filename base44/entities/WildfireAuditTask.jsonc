@@ -1,0 +1,86 @@
+{
+  "name": "WildfireAuditTask",
+  "type": "object",
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "description": "Reference to the WildfireAuditRun this task belongs to"
+    },
+    "country_code": {
+      "type": "string"
+    },
+    "country_name": {
+      "type": "string"
+    },
+    "year": {
+      "type": "number"
+    },
+    "sequence": {
+      "type": "number",
+      "description": "Position in the run's queue. Lets a batch read only the next slice instead of the whole task list."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "running",
+        "done",
+        "failed",
+        "skipped"
+      ],
+      "enumColors": [
+        "gray",
+        "blue",
+        "green",
+        "red",
+        "yellow"
+      ],
+      "default": "pending",
+      "description": "skipped = no plausible source coverage for this country-year, recorded so the gap is visible rather than silent"
+    },
+    "attempts": {
+      "type": "number",
+      "default": 0,
+      "description": "How many times this country-year has been researched \u2014 used to stop endless retries on a failing pair"
+    },
+    "candidates_found": {
+      "type": "number",
+      "default": 0
+    },
+    "error": {
+      "type": "string",
+      "description": "Last failure reason, shown in the run's failure list"
+    },
+    "completed_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "run_id",
+    "country_code",
+    "year"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

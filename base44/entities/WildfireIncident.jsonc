@@ -90,7 +90,41 @@
     },
     "cause_cleaned": {
       "type": "string",
-      "description": "Standardized/merged cause value used on user-facing pages. Original cause is preserved in the 'cause' field."
+      "description": "The 'caused by' value shown to readers: the standardized cause bucket (Human Activity, Lightning, Agricultural, Power/Infrastructure, Under Investigation, Other). The source's own wording stays untouched in 'cause'."
+    },
+    "cause_source": {
+      "type": "string",
+      "description": "Where the standardized cause was established \u2014 agency name and/or URL. Provenance for cause_cleaned, so a reader can trace the claim."
+    },
+    "cause_verified_at": {
+      "type": "string",
+      "format": "date",
+      "description": "Date the standardized cause was last checked against its source"
+    },
+    "burning_status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "contained",
+        "extinguished",
+        "unknown"
+      ],
+      "enumColors": [
+        "red",
+        "yellow",
+        "green",
+        "gray"
+      ],
+      "description": "Whether the incident is still burning today. Checked against authoritative reporting and stamped with burning_status_checked_at \u2014 separate from the source's original incident record."
+    },
+    "burning_status_source": {
+      "type": "string",
+      "description": "Source name and URL backing the burning_status value"
+    },
+    "burning_status_checked_at": {
+      "type": "string",
+      "format": "date",
+      "description": "Date burning_status was last verified"
     },
     "structures_destroyed": {
       "type": "number"
