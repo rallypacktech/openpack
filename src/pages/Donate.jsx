@@ -156,8 +156,8 @@ export default function Donate() {
         <p className="text-white/60 font-sans max-w-xl mx-auto leading-relaxed text-base">
           Preparedness for families is free, always — no ads, no paywalled
           safety features. The organizations required to prove they are prepared
-          pay for the platform. We're raising a $150,000 pre-seed to reach our
-          first 250 of them.
+          pay for the platform. Our 2027 operating budget is $150,000 — enough to
+          reach our first 250 of them.
         </p>
       </div>
 
@@ -167,7 +167,7 @@ export default function Donate() {
           <div className="flex items-end justify-between mb-3">
             <div>
               <p className="text-[10px] uppercase tracking-[0.3em] text-[#8A8577] font-sans mb-1">
-                Preseed Funding Goal
+                2027 Operating Budget
               </p>
               <p className="font-serif text-3xl font-bold text-[#1C1C1A]">
                 {progressLoading ? "—" : progress?.total_raised_display || "$0"}
@@ -194,8 +194,8 @@ export default function Donate() {
           </div>
           {goalReached && (
             <p className="text-center text-sm text-green-700 font-sans font-medium mt-4">
-              🎉 We've hit our preseed goal! Thank you. Additional donations
-              fund operations beyond the preseed.
+              🎉 We've fully funded our 2027 budget! Thank you. Additional
+              donations fund operations beyond it.
             </p>
           )}
         </div>
@@ -261,7 +261,7 @@ export default function Donate() {
           <div className="bg-[#1C1C1A] text-white p-5">
             <p className="font-serif text-2xl font-bold text-[#D64A2E]">$297K</p>
             <p className="text-xs text-white/60 font-sans mt-1 leading-relaxed">
-              ARR at 250 organizations averaging $99 a month — the entire pre-seed budget,
+              ARR at 250 organizations averaging $99 a month — the entire 2027 budget,
               earned back in a single year of that base.
             </p>
           </div>
@@ -288,11 +288,11 @@ export default function Donate() {
           Where your money goes
         </p>
         <h2 className="font-serif text-2xl font-bold text-[#1C1C1A] mb-3 text-center">
-          A 12-month pre-seed budget
+          The 2027 operating budget
         </h2>
         <p className="text-sm text-[#1C1C1A]/50 font-sans text-center max-w-lg mx-auto mb-6">
-          Deliberately small and founder-led: no new hires, a founder salary instead of a
-          team, and every line is a cost we can point at.
+          Twelve months of runway, deliberately small and founder-led: no new hires, a
+          founder salary instead of a team, and every line is a cost we can point at.
         </p>
         <div className="space-y-px bg-[#D8D2C6]">
           {(progress?.operating_costs || []).map((cost) => {
@@ -323,7 +323,7 @@ export default function Donate() {
           })}
           <div className="bg-[#1C1C1A] p-5 flex items-center justify-between">
             <span className="font-sans font-semibold text-sm text-white uppercase tracking-widest">
-              Total Preseed Goal
+              2027 Budget Total
             </span>
             <span className="font-serif text-2xl font-bold text-[#D64A2E]">
               ${(progress?.total_costs || 150000).toLocaleString()}

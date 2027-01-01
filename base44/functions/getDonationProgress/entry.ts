@@ -7,12 +7,12 @@ import { readCachedPayload, writeCachedPayload } from '../../shared/reportCache.
 // no donor name, email, or amount) is ever read into this function. The result
 // is snapshotted so anonymous traffic cannot drive one aggregate per visitor.
 
-// Preseed funding goal — transparent breakdown of real costs
+// 2027 operating budget — transparent breakdown of real costs
 const ANNUAL_GOAL_CENTS = 150000 * 100;
 const CACHE_KEY = 'donation_progress';
 const TTL_MS = 10 * 60 * 1000; // 10 minutes
 
-// A lean, founder-led pre-seed: 12 months of runway with no new hires. These are the
+// A lean, founder-led 2027 budget: 12 months of runway with no new hires. These are the
 // same line items the pitch deck quotes, so every public surface shows one budget.
 const OPERATING_COSTS = [
   { label: "Founder & Developer Salary", amount: 60000, description: "Lean founder salary: build, maintain and support the app full-time" },

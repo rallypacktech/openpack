@@ -93,7 +93,7 @@ export default function Home() {
             <Heart className="w-3.5 h-3.5 inline text-[#D64A2E] mr-1.5 -mt-0.5" />
             RallyPack is free for everyone.{" "}
             <Link to="/Donate" className="font-semibold text-[#D64A2E] underline underline-offset-2 hover:no-underline">
-              Help us cover our 2026 operating costs
+              Help us fund our 2027 operating budget
             </Link>
           </p>
           <button onClick={dismissBanner} className="text-[#1C1C1A]/30 hover:text-[#1C1C1A] transition-colors flex-shrink-0" aria-label="Dismiss">
@@ -378,7 +378,7 @@ export default function Home() {
             <div className="mb-6">
               <div className="flex items-baseline justify-between mb-1">
                 <span className="text-sm font-sans text-[#1C1C1A]/60">{donationProgress.total_raised_display} raised</span>
-                <span className="text-sm font-sans text-[#1C1C1A]/40">of {donationProgress.goal_display}</span>
+                <span className="text-sm font-sans text-[#1C1C1A]/40">of {donationProgress.goal_display} · 2027 budget</span>
               </div>
               <div className="w-full h-2 bg-[#D8D2C6] overflow-hidden">
                 <div className="h-full bg-[#D64A2E] transition-all duration-500" style={{ width: `${donationProgress.progress_pct}%` }} />
