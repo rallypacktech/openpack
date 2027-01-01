@@ -30,8 +30,13 @@ export default function MissingCausesPanel() {
   };
 
   // The original `cause` value is preserved; only the user-facing cleaned value changes.
+  // The source and check date travel with it, so a reader can trace the claim.
   const commitCause = (row) =>
-    base44.entities.WildfireIncident.update(row.id, { cause_cleaned: row.suggested_cause });
+    base44.entities.WildfireIncident.update(row.id, {
+      cause_cleaned: row.suggested_cause,
+      cause_source: `${row.source} — ${row.source_url}${row.note ? " (" + row.note + ")" : ""}`,
+      cause_verified_at: new Date().toISOString().slice(0, 10),
+    });
 
   return (
     <Card>
