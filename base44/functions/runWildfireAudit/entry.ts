@@ -217,7 +217,7 @@ async function processRun(base44, body) {
           year,
           incident_name: name,
           admin1_name: f.admin1_name || '',
-          start_date: f.start_date || `${task.year}-01-01`,
+          start_date: f.start_date,
           end_date: f.end_date || null,
           hectares_burned: Number(f.hectares_burned) || 0,
           cause: f.cause || 'Unknown',
