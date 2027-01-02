@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { getFormSessionId } from "@/lib/formSession";
+import HumanCheck from "@/components/HumanCheck";
 import {
   CheckCircle,
   Send,
@@ -27,6 +28,7 @@ export default function Feedback() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [humanToken, setHumanToken] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -38,6 +40,7 @@ export default function Feedback() {
         message: form.message,
         email: form.email,
         session_id: getFormSessionId(),
+        human_token: humanToken,
       });
       if (typeof pendo !== "undefined") {
         pendo.track("feedback_submitted", {
@@ -54,6 +57,7 @@ export default function Feedback() {
         });
       }
     } catch {
+      setHumanToken("");
       toast.error("Failed to send. Please try again.");
     } finally {
       setSubmitting(false);
@@ -231,9 +235,10 @@ export default function Feedback() {
                 />
               </div>
 
+              <HumanCheck onToken={setHumanToken} />
               <Button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !humanToken}
                 className="bg-[#D64A2E] hover:bg-[#be3f25] text-white font-sans font-semibold tracking-widest uppercase text-xs px-8 py-3"
               >
                 {submitting ? (

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { verifyHumanToken, clientIp, humanCheckFailure } from '../../shared/humanCheck.ts';
 
 // Public business-referral form. It is deliberately open to signed-out visitors, so
 // this handler bounds how much mail and how many records a burst can generate, and
@@ -42,6 +43,12 @@ Deno.serve(async (req) => {
         if (!EMAIL_PATTERN.test(referee_email)) {
             return Response.json({ error: 'A valid business email is required' }, { status: 400 });
         }
+
+        // Open to signed-out visitors by design, so the sender must prove they are a
+        // person before a referral row is written or any mail goes out. Without this a
+        // script could fill the pipeline and consume the whole day's quota.
+        const human = await verifyHumanToken(body.human_token, clientIp(req));
+        if (!human.ok) return humanCheckFailure(human.reason);
 
         // Abuse controls. This endpoint is anonymous, so cap both how many referrals a
         // single address can generate and how many the public form can produce in a

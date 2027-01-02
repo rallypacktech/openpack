@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.49';
 import { escapeHtml } from '../../shared/reminderUtils.ts';
 import { claimContactSlot } from '../../shared/contactThrottle.ts';
+import { verifyHumanToken, clientIp, humanCheckFailure } from '../../shared/humanCheck.ts';
 
 // Delivers a footer contact-form message to the RallyPack team.
 // The recipient is fixed server-side so the form can never be used as a mail relay.
@@ -24,6 +25,12 @@ export default async function (req) {
     if (!sessionId) {
       return Response.json({ error: 'A session id is required' }, { status: 400 });
     }
+
+    // This form is open to signed-out visitors, so the sender must prove they are a
+    // person before any mail is generated. The token comes from the browser challenge
+    // and is checked against the registered secret here — never trusted from the body.
+    const human = await verifyHumanToken(body.human_token, clientIp(req));
+    if (!human.ok) return humanCheckFailure(human.reason);
 
     // This endpoint is public and unauthenticated, so cap how much mail a burst can
     // generate before anything is sent. The submission is recorded first and the cap

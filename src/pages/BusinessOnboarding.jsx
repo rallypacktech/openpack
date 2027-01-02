@@ -23,6 +23,7 @@ import {
 import PricingSection from "@/components/business/PricingSection";
 import WildfireTrendsCallout from "@/components/business/WildfireTrendsCallout";
 import { buildReferralMailto } from "@/lib/referralMailto";
+import HumanCheck from "@/components/HumanCheck";
 
 export default function BusinessOnboarding() {
   const [form, setForm] = useState({
@@ -34,6 +35,7 @@ export default function BusinessOnboarding() {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState(null);
+  const [humanToken, setHumanToken] = useState("");
 
   const handleChange = (field) => (e) => {
     setForm({ ...form, [field]: e.target.value });
@@ -53,6 +55,7 @@ export default function BusinessOnboarding() {
         message: form.message,
         referrer_name: me?.full_name || "",
         referrer_email: me?.email || "",
+        human_token: humanToken,
       };
 
       await base44.functions.invoke("sendBusinessReferral", referral);
@@ -80,7 +83,12 @@ export default function BusinessOnboarding() {
         message: "",
       });
     } catch (err) {
-      setError(err.message || "Failed to send referral");
+      setHumanToken("");
+      setError(
+        err?.response?.data?.error ||
+          err?.message ||
+          "Failed to send referral",
+      );
     } finally {
       setSending(false);
     }
@@ -372,9 +380,10 @@ export default function BusinessOnboarding() {
                     {error}
                   </p>
                 )}
+                <HumanCheck onToken={setHumanToken} />
                 <Button
                   type="submit"
-                  disabled={sending}
+                  disabled={sending || !humanToken}
                   className="w-full bg-[#D64A2E] hover:bg-[#be3f25] text-white font-semibold"
                 >
                   {sending ? "Sending..." : "Send Referral"}

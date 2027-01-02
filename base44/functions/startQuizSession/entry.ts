@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { secrets } from 'base44:runtime';
 import { hashId, signQuizSession } from '../../shared/quizSession.ts';
+import { verifyHumanToken, clientIp, humanCheckFailure } from '../../shared/humanCheck.ts';
 
 // Issues the signed session token that saveQuizResult requires.
 //
@@ -21,6 +22,12 @@ export default async function (req) {
     }
 
     const body = await req.json().catch(() => ({}));
+
+    // A session token is what lets a result reach the public readiness map, so a
+    // session is only issued to a sender who passed the browser challenge. This is
+    // what stops a script from minting sessions and seeding fabricated scores.
+    const human = await verifyHumanToken(body.human_token, clientIp(req));
+    if (!human.ok) return humanCheckFailure(human.reason);
 
     // A client that self-identifies as a bot keeps a stable id, so repeated crawler
     // runs still collapse into one row. Those rows are flagged is_bot and excluded

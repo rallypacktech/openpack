@@ -6,11 +6,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Send, CheckCircle, Loader2 } from "lucide-react";
 import { getFormSessionId } from "@/lib/formSession";
+import HumanCheck from "@/components/HumanCheck";
 
 export default function FooterContactForm() {
   const [form, setForm] = useState({ name: "", email: "", message: "" });
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const [humanToken, setHumanToken] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -21,12 +23,14 @@ export default function FooterContactForm() {
         email: form.email,
         message: form.message,
         session_id: getFormSessionId(),
+        human_token: humanToken,
       });
       if (typeof pendo !== "undefined") {
         pendo.track("contact_form_submitted");
       }
       setSent(true);
     } catch (err) {
+      setHumanToken("");
       alert("Failed to send. Please email us directly at beta@rallypack.tech");
     } finally {
       setSubmitting(false);
@@ -71,9 +75,10 @@ export default function FooterContactForm() {
         rows={3}
         className="bg-white/10 border-white/20 text-white placeholder:text-white/30 text-sm resize-none"
       />
+      <HumanCheck onToken={setHumanToken} />
       <Button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || !humanToken}
         className="bg-[#D64A2E] hover:bg-[#be3f25] text-white text-xs font-sans font-semibold tracking-widest uppercase px-6 py-2"
       >
         {submitting ? (

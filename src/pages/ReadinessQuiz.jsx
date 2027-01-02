@@ -17,6 +17,7 @@ import { trackFunnel, FUNNEL } from "@/lib/funnel";
 import { getMyProfile } from "@/lib/currentUser";
 import AdSlot from "../components/AdSlot";
 import ResourcesSection from "../components/ResourcesSection";
+import HumanCheck from "@/components/HumanCheck";
 
 const questions = [
   {
@@ -253,11 +254,12 @@ const REGION_RESOURCES = {
 // invent a session id, which is what used to let fabricated scores reach the public
 // readiness map. Claiming one as the quiz opens also means the token is already old
 // enough by the time the results are saved.
-async function startQuizSession() {
+async function startQuizSession(humanToken) {
   const { isBot } = detectBot();
   const res = await base44.functions.invoke("startQuizSession", {
     is_bot: isBot,
     bot_id: isBot ? getStableBotId() : null,
+    human_token: humanToken,
   });
   const session = res.data || {};
   if (session.session_id && session.session_token) {
@@ -697,13 +699,20 @@ function QuizResults({ score, answers, onRetake }) {
 }
 
 export default function ReadinessQuiz() {
-  // Claim a signed session as the quiz opens, so the token is old enough by the
-  // time the result is saved.
+  const [humanToken, setHumanToken] = useState("");
+
+  // Baseline funnel: a visitor who actually opened the quiz.
   React.useEffect(() => {
-    // Baseline funnel: a visitor who actually opened the quiz.
     trackFunnel(FUNNEL.QUIZ_STARTED);
-    startQuizSession().catch(() => {});
   }, []);
+
+  // Claim a signed session as soon as the browser challenge is passed, so the
+  // token is old enough by the time the result is saved. The server only issues a
+  // session to a verified sender, so this waits for the challenge token.
+  React.useEffect(() => {
+    if (!humanToken) return;
+    startQuizSession(humanToken).catch(() => {});
+  }, [humanToken]);
 
   const [currentQ, setCurrentQ] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -895,6 +904,10 @@ export default function ReadinessQuiz() {
               <ChevronLeft className="w-4 h-4" /> Back
             </button>
           )}
+
+          <div className="flex justify-center mt-8">
+            <HumanCheck onToken={setHumanToken} />
+          </div>
 
           <p className="text-center text-xs font-sans text-muted-foreground mt-6">
             No account required · Free · Open source
