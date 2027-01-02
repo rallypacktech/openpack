@@ -1,35 +1,19 @@
 import React, { useMemo, useState } from "react";
-import { base44 } from "@/api/base44Client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Check, ChevronsUpDown, Download, Globe, RefreshCw, AlertCircle, Clock } from "lucide-react";
 import { ALL_COUNTRIES, COUNTRY_NAMES, isEffisCountry } from "@/lib/wildfireCountries";
+import { AUDIT_YEARS, auditCoverageOf, coverageStatus, runCountryAudit } from "@/lib/wildfireAuditPull";
 
-// Manual, country-by-country wildfire pull.
+// Manual, country-by-country wildfire audit.
 //
-// One country, one year window, one button — and every batch reports what it
-// actually did. The previous version buried the controls in two parallel
-// dropdowns that only listed countries with zero data, so re-pulling a country
-// that was merely out of date was impossible.
-
-const SCOPES = [
-  { value: "10", label: "Last 10 years", batches: [1, 2, 3] },
-  { value: "5", label: "Last 5 years", batches: [1, 2, 3] },
-  { value: "1", label: "Current year only", batches: [1] },
-];
-
-function statusOf(entry, coverageYears) {
-  if (!entry || !entry.count) return { key: "missing", label: "No data", className: "bg-red-100 text-red-800" };
-  const window = (coverageYears || []).filter((y) => y >= 2016);
-  const filled = window.filter((y) => (entry.coverage?.[y] || 0) > 0).length;
-  if (filled >= window.length - 1) return { key: "covered", label: "Covered", className: "bg-green-100 text-green-800" };
-  if (filled === 0) return { key: "missing", label: "No recent data", className: "bg-red-100 text-red-800" };
-  return { key: "partial", label: "Partial", className: "bg-amber-100 text-amber-800" };
-}
+// Pull now runs the same pipeline the 2016–2026 pilot used: queue every
+// country-year, research it in resumable batches (duplicates against the
+// existing dataset are skipped), then screen what came back so a human can
+// review it. Nothing is imported here.
 
 function timeAgo(d) {
   if (!d) return "never";
@@ -41,77 +25,56 @@ function timeAgo(d) {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
-export default function CountryPullPanel({ stats, onPulled }) {
+export default function CountryPullPanel({ stats, audit, onPulled }) {
   const [country, setCountry] = useState("");
-  const [scope, setScope] = useState("10");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
-  const [results, setResults] = useState([]);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState("");
 
-  const coverageYears = stats?.coverage_years || [];
   const byCountry = stats?.by_country || {};
 
   const summary = useMemo(() => {
     const counts = { covered: 0, partial: 0, missing: 0 };
     for (const c of ALL_COUNTRIES) {
-      counts[statusOf(byCountry[c.code], coverageYears).key]++;
+      counts[coverageStatus(c.code, byCountry[c.code], audit).key]++;
     }
     return counts;
-  }, [byCountry, coverageYears]);
+  }, [byCountry, audit]);
 
   const selected = country ? { code: country, name: COUNTRY_NAMES[country] } : null;
-  const selectedStatus = country ? statusOf(byCountry[country], coverageYears) : null;
+  const selectedStatus = country ? coverageStatus(country, byCountry[country], audit) : null;
+  const selectedAudit = country ? auditCoverageOf(country, audit) : null;
   const selectedLastRefresh = country ? stats?.last_refresh?.[country] : null;
   const feed = country ? (isEffisCountry(country) ? "EFFIS (Copernicus)" : "Global research feed") : null;
 
   const runPull = async () => {
     if (!country) return;
-    const scopeCfg = SCOPES.find((s) => s.value === scope) || SCOPES[0];
-    const fnName = isEffisCountry(country) ? "fetchEFFISHistory" : "fetchWildfireHistory";
     setBusy(true);
-    setResults([]);
-    const lines = [];
-
-    for (const batch of scopeCfg.batches) {
-      setProgress(`${COUNTRY_NAMES[country]} — batch ${batch} of ${scopeCfg.batches.length}…`);
-      try {
-        const r = await base44.functions.invoke(fnName, {
-          country_code: country,
-          years_back: Number(scope),
-          batch,
-        });
-        const data = r.data || {};
-        if (data.error) {
-          lines.push({ ok: false, text: `Batch ${batch} (${data.years || "range"}): ${data.error}` });
-        } else {
-          const dupes = data.duplicates_skipped ? `, ${data.duplicates_skipped} already recorded` : "";
-          lines.push({
-            ok: true,
-            text: `Batch ${batch} (${data.years || "range"}): ${data.incidents_created ?? 0} new${dupes}`,
-          });
-        }
-      } catch (e) {
-        const msg = e?.response?.data?.error || e?.message || "Request failed";
-        lines.push({ ok: false, text: `Batch ${batch}: ${msg}` });
-      }
-      setResults([...lines]);
+    setResult(null);
+    setError("");
+    try {
+      const out = await runCountryAudit({ code: country, onProgress: setProgress });
+      setResult(out);
+      await onPulled?.();
+    } catch (e) {
+      setError(e?.response?.data?.error || e?.message || "The audit could not be completed");
+    } finally {
+      setProgress("");
+      setBusy(false);
     }
-
-    setProgress("");
-    setBusy(false);
-    await onPulled?.();
   };
 
   return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-sm flex items-center gap-2">
-          <Download className="w-4 h-4" /> Pull wildfire data by country
+          <Download className="w-4 h-4" /> Audit wildfire data by country
         </CardTitle>
         <p className="text-xs text-gray-500">
-          Choose a country and a year window. EFFIS countries use the Copernicus feed; everything else uses the global
-          research feed. Re-pulling is safe — duplicates are skipped.
+          Pulls all eleven years from 2016 to 2026: queues each country-year, researches it, skips anything already in
+          the dataset, then screens the findings. Nothing enters the dataset until you approve it in the Audits tab.
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -136,13 +99,14 @@ export default function CountryPullPanel({ stats, onPulled }) {
                         onSelect={() => {
                           setCountry(c.code);
                           setPickerOpen(false);
-                          setResults([]);
+                          setResult(null);
+                          setError("");
                         }}
                       >
                         <Check className={`w-3.5 h-3.5 mr-2 ${country === c.code ? "opacity-100" : "opacity-0"}`} />
                         <span className="flex-1 truncate">{c.name}</span>
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded ${statusOf(byCountry[c.code], coverageYears).className}`}>
-                          {byCountry[c.code]?.count || 0}
+                        <span className={`text-[10px] px-1.5 py-0.5 rounded ${coverageStatus(c.code, byCountry[c.code], audit).className}`}>
+                          {auditCoverageOf(c.code, audit).audited}/{AUDIT_YEARS.length}
                         </span>
                       </CommandItem>
                     ))}
@@ -152,19 +116,8 @@ export default function CountryPullPanel({ stats, onPulled }) {
             </PopoverContent>
           </Popover>
 
-          <Select value={scope} onValueChange={setScope} disabled={busy}>
-            <SelectTrigger className="w-[170px] h-8 text-sm">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SCOPES.map((s) => (
-                <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
           <Button size="sm" onClick={runPull} disabled={!country || busy}>
-            {busy ? <><RefreshCw className="w-4 h-4 mr-1 animate-spin" /> Pulling…</> : <><Download className="w-4 h-4 mr-1" /> Pull data</>}
+            {busy ? <><RefreshCw className="w-4 h-4 mr-1 animate-spin" /> Auditing…</> : <><Download className="w-4 h-4 mr-1" /> Pull 2016–2026</>}
           </Button>
         </div>
 
@@ -176,6 +129,9 @@ export default function CountryPullPanel({ stats, onPulled }) {
             <span className="flex items-center gap-1.5">
               Status:
               <Badge variant="secondary" className={`${selectedStatus.className} text-[10px]`}>{selectedStatus.label}</Badge>
+            </span>
+            <span title={selectedAudit.missing.length ? `Not audited: ${selectedAudit.missing.join(", ")}` : "All years researched"}>
+              {selectedAudit.audited}/{AUDIT_YEARS.length} years audited
             </span>
             <span>{byCountry[country]?.count || 0} incidents recorded</span>
             <span className="flex items-center gap-1">
@@ -190,19 +146,44 @@ export default function CountryPullPanel({ stats, onPulled }) {
           </div>
         )}
 
-        {results.length > 0 && (
-          <div className="space-y-1">
-            {results.map((r, i) => (
-              <div
-                key={i}
-                className={`text-xs rounded px-3 py-1.5 border flex items-start gap-2 ${
-                  r.ok ? "bg-green-50 border-green-200 text-green-800" : "bg-red-50 border-red-200 text-red-800"
-                }`}
-              >
-                {r.ok ? <Check className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />}
-                <span>{r.text}</span>
+        {error && (
+          <div className="text-xs rounded px-3 py-2 border bg-red-50 border-red-200 text-red-800 flex items-start gap-2">
+            <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" /> <span>{error}</span>
+          </div>
+        )}
+
+        {result && (
+          <div className="rounded border border-green-200 bg-green-50 px-3 py-2 space-y-1.5 text-xs text-green-900">
+            <div className="flex items-center gap-2 font-medium">
+              <Check className="w-3.5 h-3.5 flex-shrink-0" />
+              {result.tasksCreated > 0
+                ? `${result.name}: ${result.tasksCreated} country-years researched, ${result.candidateTotal} candidates found`
+                : `${result.name}: every year 2016–2026 was already researched — no new country-years queued`}
+            </div>
+            {result.byYear.length > 0 && (
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-green-800">
+                {result.byYear.map((y) => (
+                  <span key={y.year}>{y.year}: {y.found}</span>
+                ))}
               </div>
-            ))}
+            )}
+            {result.candidateTotal > 0 && (
+              <div className="text-green-800">
+                Screened: {result.sourced}/{result.candidateTotal} sourced, {result.withHectares} with a burned area,{" "}
+                {result.withRegion} with a region.
+              </div>
+            )}
+            {result.failedYears.length > 0 && (
+              <div className="text-amber-800 flex items-start gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                Years that failed and can be pulled again: {result.failedYears.join(", ")}
+              </div>
+            )}
+            {result.candidateTotal > 0 && (
+              <div className="text-green-700">
+                Review these in the Audits tab — approving a candidate is what creates the incident.
+              </div>
+            )}
           </div>
         )}
 
@@ -217,6 +198,7 @@ export default function CountryPullPanel({ stats, onPulled }) {
           <span className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-red-500" /> {summary.missing} missing
           </span>
+          <span className="text-gray-400">Covered = all {AUDIT_YEARS.length} years audited</span>
         </div>
       </CardContent>
     </Card>

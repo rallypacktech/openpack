@@ -140,11 +140,24 @@ async function processRun(base44, body) {
     status: 'pending',
   });
 
+  // Nothing left to research: a country whose years were all covered by an
+  // earlier run produces a run with zero tasks, and must close immediately
+  // rather than scan an empty queue.
+  if (!pendingTotal) {
+    const finished = await base44.asServiceRole.entities.WildfireAuditRun.update(run.id, {
+      status: 'completed',
+      last_activity_at: new Date().toISOString(),
+    });
+    return Response.json({ success: true, done: true, run: finished, remaining: 0 });
+  }
+
   const totalTasks = run.total_tasks || 0;
   let scanFrom = Number(run.cursor) || 0;
   if (totalTasks && scanFrom >= totalTasks) scanFrom = 0;
   const queue = [];
-  while (queue.length < batchSize && (!totalTasks || scanFrom < totalTasks)) {
+  // The page cap is a backstop: a queue that cannot be filled stops scanning
+  // instead of calling the database forever.
+  for (let page = 0; page < 40 && queue.length < batchSize && (!totalTasks || scanFrom < totalTasks); page++) {
     const window = await base44.asServiceRole.entities.WildfireAuditTask.filter({
       run_id: run.id,
       status: 'pending',

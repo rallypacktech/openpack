@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Calendar, Clock, RefreshCw } from "lucide-react";
 import { ALL_COUNTRIES, SOURCE_LABELS } from "@/lib/wildfireCountries";
+import { AUDIT_YEARS, auditCoverageOf, coverageStatus } from "@/lib/wildfireAuditPull";
 
 const FILTERS = [
   { key: "all", label: "All" },
@@ -20,15 +21,6 @@ function timeAgo(d) {
   if (hrs < 1) return "just now";
   if (hrs < 24) return `${hrs}h ago`;
   return `${Math.floor(hrs / 24)}d ago`;
-}
-
-function statusOf(entry, coverageYears) {
-  const window = (coverageYears || []).filter((y) => y >= 2016);
-  if (!entry || !entry.count) return "missing";
-  const filled = window.filter((y) => (entry.coverage?.[y] || 0) > 0).length;
-  if (filled >= window.length - 1) return "covered";
-  if (filled === 0) return "missing";
-  return "partial";
 }
 
 const STATUS_CLASS = {
@@ -50,7 +42,7 @@ const SOURCE_CLASS = {
 // Per-country coverage: what is recorded year by year, when it was last
 // pulled, and which country-years are still empty — the state an operator
 // needs before deciding what to pull next.
-export default function CoverageMatrix({ stats, onPullCountry, busy }) {
+export default function CoverageMatrix({ stats, audit, onPullCountry, busy }) {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
 
@@ -60,6 +52,7 @@ export default function CoverageMatrix({ stats, onPullCountry, busy }) {
   const rows = useMemo(() => {
     return ALL_COUNTRIES.map((c) => {
       const entry = byCountry[c.code];
+      const auditInfo = auditCoverageOf(c.code, audit);
       return {
         code: c.code,
         name: c.name,
@@ -67,10 +60,12 @@ export default function CoverageMatrix({ stats, onPullCountry, busy }) {
         coverage: entry?.coverage || {},
         sources: entry?.sources || [],
         last_refresh: stats?.last_refresh?.[c.code] || null,
-        status: statusOf(entry, coverageYears),
+        audited: auditInfo.audited,
+        missingYears: auditInfo.missing,
+        status: coverageStatus(c.code, entry, audit).key,
       };
     });
-  }, [byCountry, coverageYears, stats]);
+  }, [byCountry, coverageYears, stats, audit]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -81,7 +76,10 @@ export default function CoverageMatrix({ stats, onPullCountry, busy }) {
     });
   }, [rows, filter, query]);
 
-  const emptyYears = (row) => (coverageYears || []).filter((y) => y >= 2016 && (row.coverage[y] || 0) === 0).length;
+  const auditTitle = (row) =>
+    row.missingYears.length === 0
+      ? `All ${AUDIT_YEARS.length} years researched`
+      : `Not yet audited: ${row.missingYears.join(", ")}`;
 
   return (
     <Card>
@@ -90,8 +88,8 @@ export default function CoverageMatrix({ stats, onPullCountry, busy }) {
           <Calendar className="w-4 h-4" /> Country coverage
         </CardTitle>
         <p className="text-xs text-gray-500">
-          Incident counts by year, with the gaps highlighted. Status is judged on 2016 onward, matching the ten-year
-          reporting window.
+          A country is Covered only when every year from 2016 to 2026 has been researched by an audit run. Incident
+          counts alone no longer decide status — a country with records but unaudited years is Partial.
         </p>
         <div className="flex flex-wrap items-center gap-2 pt-2">
           {FILTERS.map((f) => (
@@ -121,6 +119,7 @@ export default function CoverageMatrix({ stats, onPullCountry, busy }) {
               <tr className="border-b text-left text-gray-500">
                 <th className="py-2 pr-3 sticky left-0 bg-white">Country</th>
                 <th className="py-2 px-2">Status</th>
+                <th className="py-2 px-2 text-center">Audited</th>
                 {coverageYears.map((y) => <th key={y} className="py-2 px-1.5 text-center">{y}</th>)}
                 <th className="py-2 px-2 text-right">Total</th>
                 <th className="py-2 px-2">Source</th>
@@ -136,6 +135,14 @@ export default function CoverageMatrix({ stats, onPullCountry, busy }) {
                     <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${STATUS_CLASS[row.status]}`}>
                       {row.status}
                     </span>
+                  </td>
+                  <td
+                    className={`py-1.5 px-2 text-center whitespace-nowrap ${
+                      row.missingYears.length === 0 ? "text-green-700 font-medium" : row.audited > 0 ? "text-amber-700" : "text-red-400"
+                    }`}
+                    title={auditTitle(row)}
+                  >
+                    {row.audited}/{AUDIT_YEARS.length}
                   </td>
                   {coverageYears.map((y) => {
                     const v = row.coverage[y] || 0;
@@ -172,7 +179,11 @@ export default function CoverageMatrix({ stats, onPullCountry, busy }) {
                       className="h-6 px-2 text-xs"
                       disabled={!!busy}
                       onClick={() => onPullCountry?.(row.code)}
-                      title={emptyYears(row) > 0 ? `${emptyYears(row)} empty years since 2016` : "Refresh this country"}
+                      title={
+                        row.missingYears.length > 0
+                          ? `Audit the ${row.missingYears.length} missing years (2016–2026)`
+                          : "Re-audit 2016–2026"
+                      }
                     >
                       {busy === `row-${row.code}` ? <RefreshCw className="w-3 h-3 animate-spin" /> : "Pull"}
                     </Button>

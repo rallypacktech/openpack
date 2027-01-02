@@ -7,7 +7,8 @@ import { MapContainer, TileLayer, Circle, Popup } from "react-leaflet";
 import WildfireTimeline from "@/components/admin/WildfireTimeline";
 import CountryPullPanel from "./wildfire/CountryPullPanel";
 import CoverageMatrix from "./wildfire/CoverageMatrix";
-import { COUNTRY_NAMES, isEffisCountry, SOURCE_LABELS } from "@/lib/wildfireCountries";
+import { COUNTRY_NAMES, SOURCE_LABELS } from "@/lib/wildfireCountries";
+import { runCountryAudit } from "@/lib/wildfireAuditPull";
 
 const SEVERITY_CONFIG = {
   catastrophic: { color: "#7f1d1d", fill: "rgba(127,29,29,0.35)", label: "Catastrophic" },
@@ -37,6 +38,7 @@ export default function IncidentDataDashboard() {
   const [incidents, setIncidents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState(null);
+  const [audit, setAudit] = useState(null);
   const [loadingStats, setLoadingStats] = useState(true);
   const [severityFilter, setSeverityFilter] = useState("all");
   const [busy, setBusy] = useState(null); // "nifc" | "import" | "fill" | "<CODE>" for per-row
@@ -66,29 +68,37 @@ export default function IncidentDataDashboard() {
     }
   }, []);
 
+  // Which years 2016–2026 an audit run has actually researched per country.
+  // Coverage status comes from this, not from incident counts.
+  const loadAuditCoverage = useCallback(async () => {
+    try {
+      const res = await base44.functions.invoke("getWildfireAuditCoverage", {});
+      setAudit(res.data);
+    } catch (e) {
+      console.error("Error loading audit coverage:", e);
+    }
+  }, []);
+
   useEffect(() => {
     loadIncidents();
     loadStats();
-  }, [loadIncidents, loadStats]);
+    loadAuditCoverage();
+  }, [loadIncidents, loadStats, loadAuditCoverage]);
 
   const handleRefreshAll = async () => {
-    await Promise.all([loadIncidents(), loadStats()]);
+    await Promise.all([loadIncidents(), loadStats(), loadAuditCoverage()]);
   };
 
-  // Row-level pull from the coverage table: the same three batches the panel
-  // uses, so a single stale country can be refreshed in place.
+  // Row-level pull from the coverage table: the same eleven-year audit the
+  // panel runs, so a single country can be brought up to date in place.
   const handleRowPull = async (code) => {
-    const fnName = isEffisCountry(code) ? "fetchEFFISHistory" : "fetchWildfireHistory";
     setBusy(`row-${code}`);
-    setProgress(`Pulling ${COUNTRY_NAMES[code] || code}…`);
+    setProgress(`Auditing ${COUNTRY_NAMES[code] || code} — 2016–2026…`);
     try {
-      for (let b = 1; b <= 3; b++) {
-        setProgress(`${COUNTRY_NAMES[code] || code} — batch ${b}/3…`);
-        await base44.functions.invoke(fnName, { country_code: code, years_back: 10, batch: b });
-      }
-      await Promise.all([loadIncidents(), loadStats()]);
+      await runCountryAudit({ code, onProgress: setProgress });
+      await Promise.all([loadIncidents(), loadStats(), loadAuditCoverage()]);
     } catch (e) {
-      console.error("Country pull failed:", e);
+      console.error("Country audit failed:", e);
     } finally {
       setBusy(null);
       setProgress("");
@@ -178,9 +188,9 @@ export default function IncidentDataDashboard() {
         </Card>
       </div>
 
-      <CountryPullPanel stats={stats} onPulled={handleRefreshAll} />
+      <CountryPullPanel stats={stats} audit={audit} onPulled={handleRefreshAll} />
 
-      <CoverageMatrix stats={stats} onPullCountry={handleRowPull} busy={busy} />
+      <CoverageMatrix stats={stats} audit={audit} onPullCountry={handleRowPull} busy={busy} />
 
       {/* Severity filter for the display slice (map + table) */}
       <div className="flex items-center gap-2 flex-wrap">
