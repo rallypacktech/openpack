@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { ownerEmails } from '../../shared/ownerIdentity.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -22,14 +23,18 @@ Deno.serve(async (req) => {
       emergency_contact: user.email
     });
 
-    // Strictly whitelist the set of allowed pack-owner emails
-    const allowedPackEmails = new Set(packFamilyMembers.map(fm => fm.created_by));
+    // A record no longer carries its creator's email, so the pack owner's address
+    // is resolved from the record's created_by_id. It is used as a query filter
+    // only and never returned to the client.
+    const { byId } = await ownerEmails(base44.asServiceRole);
 
     // Fetch pack caches one owner at a time (never use service role for this)
     let packCaches = [];
-    for (const ownerEmail of allowedPackEmails) {
+    for (const fm of packFamilyMembers) {
+      const ownerId = fm.created_by_id;
+      const ownerEmail = ownerId ? byId.get(ownerId) : null;
       // Skip self to avoid duplicates
-      if (ownerEmail === user.email) continue;
+      if (!ownerEmail || ownerId === user.id) continue;
       const ownerCaches = await base44.entities.EmergencyCache.filter({
         created_by: ownerEmail
       });
@@ -41,7 +46,7 @@ Deno.serve(async (req) => {
           location: c.location,
           cache_type: c.cache_type,
           description: c.description,
-          created_by: c.created_by,
+          owner_name: fm.name || 'Family member',
           _shared: true,
         }))
       );

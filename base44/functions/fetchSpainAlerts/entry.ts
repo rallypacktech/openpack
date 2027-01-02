@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
+import { ownerEmails } from '../../shared/ownerIdentity.ts';
 
 // Fetch AEMET (Spain's meteorological agency) weather alerts and create
 // in-app notifications for RallyPack users who live in Spain.
@@ -49,6 +50,9 @@ Deno.serve(async (req) => {
 
     // 1. Load all user profiles in Spain
     const profiles = await srBase44.entities.UserProfile.list();
+    // Profiles no longer expose their owner's email, so it is resolved from the
+    // owner's user id and kept server-side.
+    const { byId: emailByOwnerId } = await ownerEmails(srBase44);
     const spainProfiles = profiles.filter(isSpainUser);
 
     if (spainProfiles.length === 0) {
@@ -126,13 +130,15 @@ Deno.serve(async (req) => {
 
       for (const profile of spainProfiles) {
         try {
+          const userEmail = emailByOwnerId.get(profile.created_by_id);
+          if (!userEmail) continue;
           await srBase44.entities.Notification.create({
             title: `[aemet_${alertId}] AEMET: ${alert.event}`.slice(0, 200),
             message: (`${shortDesc}\n\nZona: ${alert.area}\nSeveridad: ${alert.severity}${expiresNote}`).slice(0, 500),
             type,
             read: false,
-            created_by: profile.created_by,
-            recipient_email: profile.created_by,
+            created_by: userEmail,
+            recipient_email: userEmail,
             original_event_time: new Date().toISOString(),
             delivery_channel: 'in_app',
             delivery_status: 'delivered',

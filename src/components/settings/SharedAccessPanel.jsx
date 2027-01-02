@@ -26,7 +26,6 @@ export default function SharedAccessPanel({ user, onChanged }) {
 
   const load = async () => {
     if (!user?.email) return;
-    const myEmail = user.email.toLowerCase();
 
     const [invited, linked] = await Promise.all([
       base44.entities.FamilyMember.filter({ emergency_contact: user.email }),
@@ -36,7 +35,7 @@ export default function SharedAccessPanel({ user, onChanged }) {
     setInvitations(
       invited.filter(
         (m) =>
-          (m.created_by || "").toLowerCase() !== myEmail &&
+          m.created_by_id !== user.id &&
           m.link_status === "pending"
       )
     );
@@ -111,7 +110,7 @@ export default function SharedAccessPanel({ user, onChanged }) {
               <div key={m.id} className="flex flex-wrap items-center gap-3 border border-border rounded-lg px-4 py-3">
                 <div className="flex-1 min-w-[160px]">
                   <p className="font-sans font-semibold text-sm text-foreground">
-                    {m.created_by}
+                    {m.owner_name || "A family member"}
                   </p>
                   <p className="text-xs text-muted-foreground font-sans">
                     Listed you as their {m.relationship || "family member"} and offered you access to their plan.
@@ -137,9 +136,11 @@ export default function SharedAccessPanel({ user, onChanged }) {
               <div key={m.id} className="flex flex-wrap items-center gap-3 border border-border rounded-lg px-4 py-3">
                 <div className="flex-1 min-w-[160px]">
                   <p className="font-sans font-semibold text-sm text-foreground">
-                    {m.name || m.created_by}
+                    {m.owner_name || "A family member"}
                   </p>
-                  <p className="text-xs text-muted-foreground font-sans">{m.created_by}</p>
+                  <p className="text-xs text-muted-foreground font-sans">
+                    {m.relationship ? `Listed you as their ${m.relationship}` : "Shared with you"}
+                  </p>
                 </div>
                 <Badge variant="outline" className="text-[10px]">shared</Badge>
                 <Button size="sm" variant="outline" onClick={() => viewPlan(m)} className="gap-1">

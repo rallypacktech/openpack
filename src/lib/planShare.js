@@ -13,8 +13,13 @@ export function isEmail(value) {
   return EMAIL_RE.test(String(value || "").trim());
 }
 
-export function shareFieldsFor(emergencyContact) {
-  return isEmail(emergencyContact)
-    ? { link_status: "pending", invited_at: new Date().toISOString() }
-    : { link_status: "none" };
+export function shareFieldsFor(emergencyContact, ownerName) {
+  return {
+    ...(isEmail(emergencyContact)
+      ? { link_status: "pending", invited_at: new Date().toISOString() }
+      : { link_status: "none" }),
+    // Records never expose the creator's email, so the owner's name is stored on
+    // the record to identify who shared the plan.
+    ...(ownerName ? { owner_name: ownerName } : {}),
+  };
 }

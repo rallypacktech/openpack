@@ -47,7 +47,7 @@ const emptyForm = {
 };
 
 export default function MeetSpotsList({ spots, onAdd, onUpdate, onDelete }) {
-  const [currentUserEmail, setCurrentUserEmail] = useState("");
+  const [currentUserId, setCurrentUserId] = useState("");
   const [userHomeCoords, setUserHomeCoords] = useState(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingSpot, setEditingSpot] = useState(null);
@@ -64,7 +64,7 @@ export default function MeetSpotsList({ spots, onAdd, onUpdate, onDelete }) {
   useEffect(() => {
     const loadUser = async () => {
       const user = await base44.auth.me();
-      setCurrentUserEmail(user.email);
+      setCurrentUserId(user.id);
 
       const profiles = await base44.entities.UserProfile.filter({
         created_by: user.email,
@@ -430,7 +430,7 @@ export default function MeetSpotsList({ spots, onAdd, onUpdate, onDelete }) {
         {spots && spots.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {spots.map((spot) => {
-              const isOwner = spot.created_by === currentUserEmail;
+              const isOwner = spot.created_by_id === currentUserId;
               const direction = getDirection(spot.latitude, spot.longitude);
               return (
                 <Card

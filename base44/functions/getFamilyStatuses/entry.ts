@@ -49,8 +49,15 @@ Deno.serve(async (req) => {
       // Verify this person explicitly opted in to share their status (linked_user_id set)
       if (!fm.linked_user_id) continue;
 
+      // Records no longer expose the creator's email; resolve the owner from their
+      // user id and use it only as a query filter.
+      const owner = fm.created_by_id
+        ? await base44.asServiceRole.entities.User.get(fm.created_by_id).catch(() => null)
+        : null;
+      if (!owner?.email) continue;
+
       const profiles = await base44.asServiceRole.entities.UserProfile.filter({
-        created_by: fm.created_by
+        created_by: owner.email
       });
 
       if (profiles.length > 0) {

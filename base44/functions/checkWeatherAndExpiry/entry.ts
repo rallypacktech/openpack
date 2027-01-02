@@ -106,6 +106,9 @@ Deno.serve(async (req) => {
     // Incident Map alert log instead. In-app notifications are unaffected.
     const users = await base44.asServiceRole.entities.User.list();
     const adminEmails = new Set(users.filter((u) => u.role === "admin").map((u) => u.email));
+    // Profiles no longer expose their owner's email, so it is resolved from the
+    // owner's user id and kept server-side.
+    const emailByOwnerId = new Map(users.map((u) => [u.id, u.email]));
     const allItems = await base44.asServiceRole.entities.CacheItem.list();
     const allFirstAid = await base44.asServiceRole.entities.FirstAidItem.list();
 
@@ -117,14 +120,15 @@ Deno.serve(async (req) => {
     let telegramPushed = 0;
 
     for (const profile of profiles) {
-      const userEmail = profile.created_by;
+      const userEmail = emailByOwnerId.get(profile.created_by_id);
+      if (!userEmail) continue;
       const isAdmin = adminEmails.has(userEmail);
       const wantsEmail = profile.notification_method === "email" || profile.notification_method === "both";
       const alertSettings = profile.alert_settings || {};
 
       // ── 1. Supply expiration check ──
-      const userItems = allItems.filter(i => i.created_by === userEmail);
-      const userFirstAid = allFirstAid.filter(i => i.created_by === userEmail);
+      const userItems = allItems.filter(i => i.created_by_id === profile.created_by_id);
+      const userFirstAid = allFirstAid.filter(i => i.created_by_id === profile.created_by_id);
       const allUserItems = [...userItems, ...userFirstAid];
 
       const expiringSoon = allUserItems.filter(item => {

@@ -34,7 +34,7 @@ export default function CachesList({
 }) {
   const [firstAidKitLocationId, setFirstAidKitLocationId] = useState(null);
   const [firstAidKitLocation, setFirstAidKitLocation] = useState(null);
-  const [currentUserEmail, setCurrentUserEmail] = useState("");
+  const [currentUserId, setCurrentUserId] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCache, setEditingCache] = useState(null);
   const [formData, setFormData] = useState({
@@ -52,7 +52,7 @@ export default function CachesList({
   const loadCurrentUser = async () => {
     try {
       const user = await base44.auth.me();
-      setCurrentUserEmail(user.email);
+      setCurrentUserId(user.id);
     } catch (error) {
       console.error("Error loading user:", error);
     }
@@ -225,7 +225,7 @@ export default function CachesList({
       {caches && caches.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {caches.map((cache) => {
-            const isOwner = cache.created_by === currentUserEmail;
+            const isOwner = cache.created_by_id === currentUserId;
             return (
               <Card
                 key={cache.id}

@@ -11,10 +11,33 @@ Deno.serve(async (req) => {
 
     const { content, message_type, receiver_id } = await req.json();
 
+    // A message can only be addressed to a person the sender actually shares an
+    // accepted family link with. Without this check any signed-in account could
+    // drop messages into a stranger's family thread by passing their user id.
+    // 'family' stays the sender's own group thread.
+    const target = typeof receiver_id === 'string' && receiver_id && receiver_id !== 'family'
+      ? receiver_id
+      : null;
+
+    if (target && target !== user.id) {
+      const [outgoing, incoming] = await Promise.all([
+        base44.entities.FamilyMember.filter({ linked_user_id: target }),
+        base44.entities.FamilyMember.filter({ linked_user_id: user.id }),
+      ]);
+
+      const related =
+        outgoing.some((m) => m.created_by_id === user.id && m.linked_user_id === target && m.link_status === 'accepted') ||
+        incoming.some((m) => m.created_by_id === target && m.linked_user_id === user.id && m.link_status === 'accepted');
+
+      if (!related) {
+        return Response.json({ error: 'This person is not in your family plan' }, { status: 403 });
+      }
+    }
+
     // Create the message
     const message = await base44.entities.FamilyMessage.create({
       sender_id: user.id,
-      receiver_id: receiver_id || 'family',
+      receiver_id: target || 'family',
       content,
       message_type: message_type || 'general',
       read_by: [user.id]

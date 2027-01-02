@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
     
     const messagesWithNames = relevantMessages.map(msg => {
       const sender = allUsers.find(u => u.id === msg.sender_id);
-      const senderProfile = allProfiles.find(p => p.created_by === sender?.email);
+      const senderProfile = allProfiles.find(p => p.created_by_id === msg.sender_id);
       
       return {
         ...msg,

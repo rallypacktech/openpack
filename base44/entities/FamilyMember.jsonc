@@ -31,6 +31,10 @@
       "type": "string",
       "description": "Email or phone"
     },
+    "owner_name": {
+      "type": "string",
+      "description": "Name of the account that saved this record, so a shared plan can name its owner without exposing an email address"
+    },
     "linked_user_id": {
       "type": "string",
       "description": "User ID if this family member has an account"

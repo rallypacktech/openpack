@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { ownerEmails } from '../../shared/ownerIdentity.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -20,11 +21,15 @@ Deno.serve(async (req) => {
       emergency_contact: user.email
     });
 
-    const allowedPackEmails = new Set(packFamilyMembers.map(fm => fm.created_by));
+    // A record no longer carries its creator's email, so the pack owner's address
+    // is resolved from the record's created_by_id and kept server-side.
+    const { byId } = await ownerEmails(base44.asServiceRole);
 
     let packSpots = [];
-    for (const ownerEmail of allowedPackEmails) {
-      if (ownerEmail === user.email) continue;
+    for (const fm of packFamilyMembers) {
+      const ownerId = fm.created_by_id;
+      const ownerEmail = ownerId ? byId.get(ownerId) : null;
+      if (!ownerEmail || ownerId === user.id) continue;
       const ownerSpots = await base44.entities.MeetSpot.filter({
         created_by: ownerEmail
       });

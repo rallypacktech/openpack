@@ -130,7 +130,7 @@ export default function Settings() {
     // An email address is what offers plan access — see lib/planShare.
     await base44.entities.FamilyMember.create({
       ...data,
-      ...shareFieldsFor(data.emergency_contact),
+      ...shareFieldsFor(data.emergency_contact, user?.full_name),
     });
 
     // Generate notifications for new family member

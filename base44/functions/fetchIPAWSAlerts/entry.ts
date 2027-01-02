@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 import { matchesAutomationSecret } from '../../shared/automationAuth.ts';
+import { ownerEmails } from '../../shared/ownerIdentity.ts';
 
 // Fetches ALL active US alerts nationally from the NWS CAP API in a single call.
 // Covers all 50 US states + territories — includes IPAWS-originated events like
@@ -102,6 +103,9 @@ Deno.serve(async (req) => {
 
     // 1. Load all user profiles
     const profiles = await sr.entities.UserProfile.list();
+    // Profiles no longer expose their owner's email, so it is resolved from the
+    // owner's user id and kept server-side.
+    const { byId: emailByOwnerId } = await ownerEmails(sr);
     if (profiles.length === 0) {
       return Response.json({ message: 'No profiles found.', processed: 0 });
     }
@@ -130,7 +134,7 @@ Deno.serve(async (req) => {
     ];
 
     for (const n of existingNotifs) {
-      const email = n.recipient_email || n.created_by;
+      const email = n.recipient_email;
       if (!email) continue;
       const createdMs = n.created_date ? new Date(n.created_date).getTime() : 0;
       if (!createdMs || nowMs - createdMs > COOLDOWN_MS) continue;
@@ -220,7 +224,8 @@ Deno.serve(async (req) => {
       for (const profile of matchedProfiles) {
         try {
           const eventLower = (props.event || 'alert').toLowerCase();
-          const userEmail = profile.created_by;
+          const userEmail = emailByOwnerId.get(profile.created_by_id);
+          if (!userEmail) continue;
 
           // Truncate repeating warnings — skip if user received this event type within 4h
           if (recentEventMap.has(`${userEmail}__${eventLower}`)) continue;

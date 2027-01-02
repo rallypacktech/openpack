@@ -22,7 +22,7 @@ Deno.serve(async (req) => {
 
     // Check if user already has sample caches
     const hasSampleCaches = existingCaches.some(cache => 
-      cache.created_by === user.email && cache.name.includes('SAMPLE')
+      cache.created_by_id === user.id && cache.name.includes('SAMPLE')
     );
 
     if (hasSampleCaches) {

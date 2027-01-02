@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { XMLParser } from 'npm:fast-xml-parser@4.5.1';
+import { ownerEmails } from '../../shared/ownerIdentity.ts';
 
 // Fetches international CAP (Common Alerting Protocol) alerts from official
 // national meteorological/agencies worldwide via WMO SWIC and MeteoAlarm feeds.
@@ -154,6 +155,9 @@ Deno.serve(async (req) => {
 
     // 1. Load all user profiles
     const profiles = await sr.entities.UserProfile.list();
+    // Profiles no longer expose their owner's email, so it is resolved from the
+    // owner's user id and kept server-side.
+    const { byId: emailByOwnerId } = await ownerEmails(sr);
     if (profiles.length === 0) {
       return Response.json({ message: 'No profiles found.', processed: 0 });
     }
@@ -233,6 +237,8 @@ Deno.serve(async (req) => {
 
         for (const profile of matchedProfiles) {
           try {
+            const userEmail = emailByOwnerId.get(profile.created_by_id);
+            if (!userEmail) continue;
             const type = getNotifType(alert.severity);
             const desc = (alert.description || alert.event || 'International emergency alert').slice(0, 300);
             const areaNote = alert.area ? `\nArea: ${alert.area}` : '';
@@ -244,8 +250,8 @@ Deno.serve(async (req) => {
               message: (`${desc}${areaNote}${sevNote}${expiresNote}`).slice(0, 500),
               type,
               read: false,
-              created_by: profile.created_by,
-              recipient_email: profile.created_by,
+              created_by: userEmail,
+              recipient_email: userEmail,
               original_event_time: alert.date || new Date().toISOString(),
               delivery_channel: 'in_app',
               delivery_status: 'delivered',

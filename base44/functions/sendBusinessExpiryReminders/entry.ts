@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { DAY_MS, escapeHtml, daysUntil, isAutomationRequest } from '../../shared/reminderUtils.ts';
 import { splitLapsed, CRITICAL_GUIDANCE, REUSABLE_GUIDANCE } from '../../shared/expiryGuidance.ts';
+import { ownerEmails } from '../../shared/ownerIdentity.ts';
 
 /**
  * Monthly scheduled job: emails each business organization a single summary of
@@ -31,6 +32,10 @@ Deno.serve(async (req) => {
     const allItems = await base44.asServiceRole.entities.CacheItem.list();
     const allCompliance = await base44.asServiceRole.entities.ComplianceRecord.list();
 
+    // Records no longer expose their creator's email, so the owner's user id is
+    // resolved from the subscription's owner address instead.
+    const { byEmail } = await ownerEmails(base44.asServiceRole);
+
     let emailsSent = 0;
     let skipped = 0;
 
@@ -42,7 +47,8 @@ Deno.serve(async (req) => {
       }
 
       const owner = sub.owner_email;
-      const orgCaches = allCaches.filter((c) => c.created_by === owner);
+      const ownerId = byEmail.get(owner);
+      const orgCaches = allCaches.filter((c) => ownerId && c.created_by_id === ownerId);
       const cacheIds = new Set(orgCaches.map((c) => c.id));
       const cacheNameById = {};
       orgCaches.forEach((c) => { cacheNameById[c.id] = c.name || c.location || 'Kit'; });
@@ -51,7 +57,7 @@ Deno.serve(async (req) => {
       const compliance = allCompliance.filter(
         (r) =>
           r.record_type !== 'home_device' &&
-          ((r.subscription_id && r.subscription_id === sub.id) || r.created_by === owner)
+          ((r.subscription_id && r.subscription_id === sub.id) || (ownerId && r.created_by_id === ownerId))
       );
 
       const expired = [];

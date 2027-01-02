@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { DAY_MS, escapeHtml, daysUntil, isAutomationRequest } from '../../shared/reminderUtils.ts';
 import { splitLapsed, CRITICAL_GUIDANCE, REUSABLE_GUIDANCE } from '../../shared/expiryGuidance.ts';
+import { ownerEmails } from '../../shared/ownerIdentity.ts';
 
 /**
  * Monthly scheduled job: emails each household a single summary of its safety
@@ -27,16 +28,20 @@ export default async function (req) {
     const allRecords = await base44.asServiceRole.entities.ComplianceRecord.list();
     const devices = allRecords.filter((r) => r.record_type === 'home_device' && r.expiration_date);
 
+    // Profiles no longer expose their owner's email, so it is resolved from the
+    // owner's user id and stays server-side.
+    const { byId } = await ownerEmails(base44.asServiceRole);
+
     let emailsSent = 0;
     let skipped = 0;
 
     for (const profile of profiles) {
-      const email = profile.created_by;
+      const email = byId.get(profile.created_by_id);
       if (!email) { skipped++; continue; }
       // Respect the user's notification preference — in-app only means no email.
       if (profile.notification_method === 'in_app') { skipped++; continue; }
 
-      const mine = devices.filter((d) => d.created_by === email);
+      const mine = devices.filter((d) => d.created_by_id === profile.created_by_id);
       if (mine.length === 0) { skipped++; continue; }
 
       const overdue = [];

@@ -69,7 +69,7 @@ export default function Resources() {
     setCaches(caches);
 
     try {
-      const ownCaches = caches.filter(c => c.created_by === user.email);
+      const ownCaches = caches.filter(c => c.created_by_id === user.id);
       if (!samplesCreated && ownCaches.length === 0) {
         setSamplesCreated(true);
         base44.functions.invoke('generateSampleCaches').then(() => {

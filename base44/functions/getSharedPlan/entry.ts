@@ -32,7 +32,11 @@ export default async function (req) {
       return Response.json({ error: 'This plan is not shared with your account' }, { status: 403 });
     }
 
-    const ownerEmail = member.created_by;
+    // The share record no longer carries the owner's email, so it is resolved from
+    // their user id and kept server-side — only used to read their own plan.
+    const ownerEmail = member.created_by_id
+      ? (await base44.asServiceRole.entities.User.get(member.created_by_id).catch(() => null))?.email
+      : null;
     if (!ownerEmail) {
       return Response.json({ error: 'Share has no owner' }, { status: 409 });
     }

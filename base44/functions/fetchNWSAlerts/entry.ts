@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { timingSafeEqual } from '../../shared/reminderUtils.ts';
+import { ownerEmails } from '../../shared/ownerIdentity.ts';
 
 // Map NWS event severity to our notification type
 function getNotificationType(severity, urgency) {
@@ -36,6 +37,10 @@ Deno.serve(async (req) => {
     const profiles = await srBase44.entities.UserProfile.list();
     const located = profiles.filter(p => p.latitude && p.longitude);
 
+    // Profiles no longer expose their owner's email, so it is resolved from the
+    // owner's user id and kept server-side.
+    const { byId: emailByOwnerId } = await ownerEmails(srBase44);
+
     if (located.length === 0) {
       return Response.json({ message: 'No profiles with coordinates found.', processed: 0 });
     }
@@ -47,7 +52,7 @@ Deno.serve(async (req) => {
     const recentEventMap = new Map(); // key: `${userEmail}__${eventLower}` -> createdMs
 
     for (const n of existingNotifs) {
-      const email = n.recipient_email || n.created_by;
+      const email = n.recipient_email;
       if (!email) continue;
       const createdMs = n.created_date ? new Date(n.created_date).getTime() : 0;
       if (!createdMs || nowMs - createdMs > COOLDOWN_MS) continue;
@@ -134,7 +139,8 @@ Deno.serve(async (req) => {
           if (expires && new Date(expires) < new Date()) continue;
 
           const eventLower = (event || 'alert').toLowerCase();
-          const userEmail = profile.created_by;
+          const userEmail = emailByOwnerId.get(profile.created_by_id);
+          if (!userEmail) continue;
 
           // Truncate repeating warnings — skip if user received this event type within 4h
           if (recentEventMap.has(`${userEmail}__${eventLower}`)) continue;

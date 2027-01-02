@@ -271,12 +271,8 @@ export default function AdminMonitor() {
                           </div>
                           <div>
                             <p className="font-bold text-gray-900">
-                              {profile.display_name || profile.created_by}
+                              {profile.display_name || 'User'}
                             </p>
-                            <div className="flex items-center gap-2 text-sm text-gray-600">
-                              <Mail className="w-3 h-3" />
-                              {profile.created_by}
-                            </div>
                           </div>
                         </div>
                         
@@ -349,7 +345,7 @@ export default function AdminMonitor() {
                         <p className="font-semibold text-gray-900 truncate">
                           {profile.display_name || 'User'}
                         </p>
-                        <p className="text-xs text-gray-600 truncate">{profile.created_by}</p>
+                        <p className="text-xs text-gray-600 truncate">{profile.city || 'Location not set'}</p>
                         
                         <div className="mt-2 flex items-center gap-1">
                           <Circle className="w-2 h-2 fill-green-500 text-green-500" />

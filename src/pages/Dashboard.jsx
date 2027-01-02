@@ -969,7 +969,10 @@ export default function Dashboard() {
                             member.medical_conditions || undefined,
                           emergency_contact:
                             member.emergency_contact || undefined,
-                          ...shareFieldsFor(member.emergency_contact),
+                          ...shareFieldsFor(
+                            member.emergency_contact,
+                            currentUser?.full_name,
+                          ),
                         };
                         await base44.entities.FamilyMember.create(cleanMember);
                       }
@@ -1030,7 +1033,10 @@ export default function Dashboard() {
                               member.medical_conditions || undefined,
                             emergency_contact:
                               member.emergency_contact || undefined,
-                            ...shareFieldsFor(member.emergency_contact),
+                            ...shareFieldsFor(
+                              member.emergency_contact,
+                              currentUser?.full_name,
+                            ),
                           };
                           await base44.entities.FamilyMember.create(
                             cleanMember,
