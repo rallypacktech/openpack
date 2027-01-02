@@ -9,7 +9,13 @@ export function auditCoverageOf(code, audit) {
   const entry = audit?.countries?.[code];
   const done = entry?.done_years || [];
   const missing = AUDIT_YEARS.filter((y) => !done.includes(y));
-  return { done, missing, audited: done.length, complete: missing.length === 0 };
+  return {
+    done,
+    missing,
+    audited: done.length,
+    complete: missing.length === 0,
+    lastPullAt: entry?.last_pulled_at || null,
+  };
 }
 
 // Covered means every one of the 11 years has been researched — incident

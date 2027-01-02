@@ -23,6 +23,13 @@ function timeAgo(d) {
   return `${Math.floor(hrs / 24)}d ago`;
 }
 
+// The later of two ISO timestamps (either may be missing).
+function latestPull(a, b) {
+  if (!a) return b || null;
+  if (!b) return a;
+  return new Date(b) > new Date(a) ? b : a;
+}
+
 const STATUS_CLASS = {
   missing: "bg-red-100 text-red-800",
   partial: "bg-amber-100 text-amber-800",
@@ -59,7 +66,10 @@ export default function CoverageMatrix({ stats, audit, onPullCountry, busy }) {
         count: entry?.count || 0,
         coverage: entry?.coverage || {},
         sources: entry?.sources || [],
-        last_refresh: stats?.last_refresh?.[c.code] || null,
+        // Whichever happened later: an incident import or an audit pull. An audit
+        // that only produced candidates used to leave this blank ("never") right
+        // after the operator had pulled the country.
+        last_refresh: latestPull(stats?.last_refresh?.[c.code], auditInfo.lastPullAt),
         audited: auditInfo.audited,
         missingYears: auditInfo.missing,
         status: coverageStatus(c.code, entry, audit).key,

@@ -18,6 +18,9 @@ export default async function (req) {
     const years = MULTI_YEAR_SCOPE;
     const wanted = new Set(years);
     const doneByCountry = {};
+    // Most recent completion stamp per country, so the coverage panel can show
+    // when a country was last actually pulled even if that pull imported nothing.
+    const lastDoneAt = {};
 
     // One cursor-paged read of completed tasks; grouped in memory. Twelve pages
     // covers a full 192-country × 11-year expansion with headroom.
@@ -30,6 +33,10 @@ export default async function (req) {
       for (const t of res?.items || []) {
         if (!wanted.has(t.year)) continue;
         (doneByCountry[t.country_code] ||= []).push(t.year);
+        const stamp = t.completed_at || t.updated_date || t.created_date || null;
+        if (stamp && (!lastDoneAt[t.country_code] || new Date(stamp) > new Date(lastDoneAt[t.country_code]))) {
+          lastDoneAt[t.country_code] = stamp;
+        }
       }
       cursor = res?.next_cursor;
       if (!res?.has_more || !cursor) break;
@@ -42,6 +49,7 @@ export default async function (req) {
         done_years: unique,
         audited: unique.length,
         complete: unique.length >= years.length,
+        last_pulled_at: lastDoneAt[code] || null,
       };
     }
 
