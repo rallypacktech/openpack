@@ -9,6 +9,7 @@ import {
   findTrustedMembership,
   resolveStanding,
 } from '../../shared/businessAccess.ts';
+import { takeUsageSlot } from '../../shared/usageLimit.ts';
 
 // Business access handoff. When someone leaves, either the current owner or a
 // designated organization admin can offer the business side of the account to a
@@ -69,6 +70,28 @@ export default async function (req) {
       }
       if (businessEmails.includes(alias)) {
         return Response.json({ ok: true, verified: true, business_email: alias });
+      }
+
+      // Each call sends one branded email to an address the caller chose, so both the
+      // account and the target address are capped. The address cap is what stops one
+      // person's inbox from being flooded by rotating accounts.
+      const accountCap = await takeUsageSlot(base44.asServiceRole, `biz_alias:${user.id}`, 10);
+      if (!accountCap.ok) {
+        return Response.json(
+          { error: 'You have requested too many confirmation codes today. Try again tomorrow.' },
+          { status: 429 },
+        );
+      }
+      const addressCap = await takeUsageSlot(
+        base44.asServiceRole,
+        `biz_alias_target:${alias}`,
+        3,
+      );
+      if (!addressCap.ok) {
+        return Response.json(
+          { error: 'A code was already sent to that address recently. Check that inbox, or try again later.' },
+          { status: 429 },
+        );
       }
 
       const code = makeCode();

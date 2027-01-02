@@ -11,11 +11,10 @@ const VALID_LEVELS = new Set(['global', 'country', 'state', 'county', 'postal'])
 const SNAPSHOT_KEY = 'readiness_totals_v1';
 const TTL_MS = 60 * 60 * 1000; // 1 hour
 const SCHEMA_VERSION = 3;
-// Every cell is published, however few responses back it: the quiz is anonymous, a
-// cell carries only an area's average plus its centroid, and each area reports its
-// own response count so a thinly-backed figure reads as thin. Raising this value
-// hides small areas from the map and from the top lists.
-const MIN_CELL_RESPONSES = 1;
+// k-anonymity: a cell is published only when at least this many people back it, so
+// no published figure can describe one individual's quiz score. A thinner area is
+// left off the map and out of the top lists instead of being shown thinly.
+const MIN_CELL_RESPONSES = 5;
 
 // This endpoint is public, so the geo filters arrive straight from the request
 // body. Accept only a short, control-character-free string.
@@ -167,8 +166,10 @@ export default async function (req) {
         name: g.name,
         avg_score: Math.round(g.score_sum / g.count),
         count: g.count,
-        latitude: g.geo_count > 0 ? Math.round((g.lat_sum / g.geo_count) * 10000) / 10000 : null,
-        longitude: g.geo_count > 0 ? Math.round((g.lng_sum / g.geo_count) * 10000) / 10000 : null,
+        // Centroid rounded to roughly a kilometre, so a published pin marks the
+        // area rather than anyone's home.
+        latitude: g.geo_count > 0 ? Math.round((g.lat_sum / g.geo_count) * 100) / 100 : null,
+        longitude: g.geo_count > 0 ? Math.round((g.lng_sum / g.geo_count) * 100) / 100 : null,
       }));
 
     const sorted = [...locations].sort((a, b) => b.avg_score - a.avg_score);

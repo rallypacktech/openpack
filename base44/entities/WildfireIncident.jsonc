@@ -133,7 +133,22 @@
       "type": "number"
     },
     "notes": {
-      "type": "string"
+      "type": "string",
+      "description": "Internal commentary on the incident. Not part of the public feed: readable only by the record's creator and app admins.",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "is_merged_away": {
       "type": "boolean",

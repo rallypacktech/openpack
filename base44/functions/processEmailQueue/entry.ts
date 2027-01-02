@@ -3,9 +3,12 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
 const FROM_EMAIL = 'RallyPack <no-reply@rallypack.org>';
 const BATCH_LIMIT = 3000;
 
-// Queue rows are ordinary entity records, so a row is only trusted when it names
-// one of the app's own sending flows. Anything else is refused instead of being
-// relayed from the branded no-reply address to an arbitrary recipient.
+// Queue rows are ordinary entity records, so a row is only trusted when the platform
+// itself wrote it (created_by_id is the service identity — a value a signed-in caller
+// cannot set) AND it names one of the app's own sending flows. Anything else is
+// refused instead of being relayed from the branded no-reply address to an arbitrary
+// recipient. The source_function string alone is writable, so it is a second check,
+// never the only one.
 const TRUSTED_SOURCE_FUNCTIONS = new Set([
   'sendStatusAlert',
   'seedDailyHoaReferrals',
@@ -89,8 +92,10 @@ Deno.serve(async (req) => {
 
     for (const email of toProcess) {
       try {
-        // Provenance check: skip rows that did not come from a known internal sender.
-        if (!TRUSTED_SOURCE_FUNCTIONS.has(String(email.source_function || ''))) {
+        // Provenance check: the row must have been written by the service identity and
+        // must name a known internal sender.
+        const writtenByService = String(email.created_by_id || '').startsWith('service_');
+        if (!writtenByService || !TRUSTED_SOURCE_FUNCTIONS.has(String(email.source_function || ''))) {
           updates.push({ id: email.id, status: 'failed', error_message: 'Untrusted queue source' });
           failed++;
           continue;
