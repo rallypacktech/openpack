@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { takeUsageSlot } from '../../shared/usageLimit.ts';
 
 // Emails a signed-in user's own emergency plan to a saved contact.
 // The recipient must be one of the caller's own saved family members or
@@ -84,6 +85,16 @@ export default async function (req) {
       return Response.json(
         { error: 'You can only email your plan to a saved family member or authorized handler.' },
         { status: 403 },
+      );
+    }
+
+    // A plan can only go to the caller's own saved contacts, but there is no bound on
+    // how often — cap the mail one account can generate in a day.
+    const slot = await takeUsageSlot(base44.asServiceRole, `share_plan:${user.id}`, 10);
+    if (!slot.ok) {
+      return Response.json(
+        { error: 'You have reached the daily limit for emailing your plan. Please try again tomorrow.' },
+        { status: 429 },
       );
     }
 

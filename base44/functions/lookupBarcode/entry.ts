@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.6';
+import { takeUsageSlot } from '../../shared/usageLimit.ts';
 
 Deno.serve(async (req) => {
   try {
@@ -13,6 +14,13 @@ Deno.serve(async (req) => {
 
     if (!barcode) {
       return Response.json({ error: 'Barcode is required' }, { status: 400 });
+    }
+
+    // Each lookup spends AI credits, so one account gets a bounded number a day.
+    // Only the service role can clear this counter (the entity is admin-only).
+    const slot = await takeUsageSlot(base44.asServiceRole, `barcode:${user.id}`, 40);
+    if (!slot.ok) {
+      return Response.json({ error: 'Too many barcode lookups today — please try again tomorrow.' }, { status: 429 });
     }
 
     // Use LLM with internet context to look up product details

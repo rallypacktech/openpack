@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.38';
+import { takeUsageSlot } from '../../shared/usageLimit.ts';
 import { escapeHtml } from '../../shared/reminderUtils.ts';
 
 // A well-formed single address, with no characters that could break out of the header.
@@ -27,6 +28,15 @@ Deno.serve(async (req) => {
     // Don't allow claiming your own need
     if (need.posted_by_email === user.email) {
       return Response.json({ error: 'You cannot claim your own need' }, { status: 400 });
+    }
+
+    // Every claim emails the poster, so cap how many one account makes a day.
+    const slot = await takeUsageSlot(base44.asServiceRole, `claim_need:${user.id}`, 20);
+    if (!slot.ok) {
+      return Response.json(
+        { error: 'You have claimed several needs today — please try again tomorrow.' },
+        { status: 429 },
+      );
     }
 
     // Get the claimer's organization name

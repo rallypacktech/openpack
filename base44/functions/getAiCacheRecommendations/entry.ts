@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { takeUsageSlot } from '../../shared/usageLimit.ts';
 
 /**
  * Uses LLM to generate personalized product recommendations for a cache or first-aid kit,
@@ -9,6 +10,13 @@ Deno.serve(async (req) => {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    // Each run spends AI credits, so one account gets a bounded number a day.
+    // Only the service role can clear this counter (the entity is admin-only).
+    const slot = await takeUsageSlot(base44.asServiceRole, `ai_recs:${user.id}`, 30);
+    if (!slot.ok) {
+      return Response.json({ error: 'Too many recommendation requests today — please try again tomorrow.' }, { status: 429 });
+    }
 
     const { cacheId, mode } = await req.json(); // mode: "cache" | "firstaid"
 

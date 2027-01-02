@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { takeUsageSlot } from '../../shared/usageLimit.ts';
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -26,6 +27,16 @@ export default async function(req: Request): Promise<Response> {
       return Response.json(
         { error: 'Handler is not in your authorized handlers list' },
         { status: 403 },
+      );
+    }
+
+    // The recipient is already restricted to the caller's own registered handlers; cap
+    // how many invites one account sends a day so it cannot be used to flood them.
+    const slot = await takeUsageSlot(base44.asServiceRole, `handler_invite:${user.id}`, 10);
+    if (!slot.ok) {
+      return Response.json(
+        { error: 'You have reached the daily limit for handler invites. Please try again tomorrow.' },
+        { status: 429 },
       );
     }
 

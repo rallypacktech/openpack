@@ -1,0 +1,35 @@
+{
+  "name": "UsageCounter",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "What was used, scoped to the account that used it, e.g. 'barcode:<user id>'. One record per use; the daily cap counts the records created inside the window, so the built-in created_date is the timestamp."
+    }
+  },
+  "required": [
+    "key"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
