@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.31';
 import { escapeHtml } from '../../shared/reminderUtils.ts';
+import { takeUsageSlot } from '../../shared/usageLimit.ts';
 
 // Allows a business org user to contact the RallyPack admin team.
 // Creates an in-app notification for admins and attempts to send an email.
@@ -17,6 +18,16 @@ Deno.serve(async (req) => {
 
     if (!subject?.trim() || !message?.trim()) {
       return Response.json({ error: 'Subject and message are required' }, { status: 400 });
+    }
+
+    // Every message sends branded email to the team inbox, so cap how many one
+    // account can send a day.
+    const slot = await takeUsageSlot(base44.asServiceRole, `contact_admin:${user.id}`, 10);
+    if (!slot.ok) {
+      return Response.json(
+        { error: 'You have sent several messages today — please try again tomorrow.' },
+        { status: 429 },
+      );
     }
 
     const typeLabel = request_type || 'General';

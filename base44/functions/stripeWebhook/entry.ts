@@ -31,6 +31,15 @@ Deno.serve(async (req) => {
 
         const { type, data } = event;
 
+        // Base44's own self-test charge is not a customer order. Ignoring it here keeps a
+        // test payment from ever creating a donation or a business subscription.
+        const isSelfTestCheckout =
+            (type === 'checkout.session.completed' || type === 'checkout.session.async_payment_succeeded') &&
+            data?.object?.metadata?.base44_test_checkout === 'true';
+        if (isSelfTestCheckout) {
+            return Response.json({ received: true, ignored: 'base44_test_checkout' });
+        }
+
         // Helper: find or create BusinessSubscription by stripe customer/subscription IDs
         const syncSubscription = async (stripeSubId, stripeCustomerId, status, tierOverride) => {
             const subs = await base44.asServiceRole.entities.BusinessSubscription.filter({
